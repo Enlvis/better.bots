@@ -1,8 +1,8 @@
-﻿# better.bots
+# better.bots
 
 A JavaScript library for Discord bots with **Components V2**, generated PNG banners, and image footers. Includes a minimal bot entry point, without built-in commands.
 
-**Beta:** GitHub release `0.1-beta`, package version `0.1.0-beta.0`. The API may change. Not published to npm yet.
+**Beta:** GitHub release `0.1-beta`, package version `0.1.0-beta.0`. The API may change. The npm package is `@better.bots/better.bots`; prereleases use the `beta` tag.
 
 ## Features
 
@@ -62,16 +62,18 @@ Open `generated/banner.png` and `generated/footer.png`. No token is needed. This
 
 ## Use in another bot
 
-Install a local checkout from your bot directory:
+Install the beta from your bot directory:
 
 ```sh
-npm install ../better.bots
+npm install @better.bots/better.bots@beta
 ```
+
+For local development, you can instead install a checkout with `npm install ../better.bots`.
 
 Use JavaScript ESM (`"type": "module"` in your bot's `package.json`). Inside your own existing interaction handler:
 
 ```js
-import { createBanner, createFooter, createPanel } from 'better.bots';
+import { createBanner, createFooter, createPanel } from '@better.bots/better.bots';
 
 const banner = await createBanner({
     title: 'My server',

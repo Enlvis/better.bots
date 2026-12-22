@@ -10,4 +10,4 @@ First beta release (`package.json`: `0.1.0-beta.0`).
 - Environment configuration, offline image generation, and English documentation.
 - Offline tests and a CI workflow.
 
-Requires Node.js 22.12+. Not published to npm. Live Discord verification requires your own bot token and test server.
+Requires Node.js 22.12+. npm package: `@better.bots/better.bots` with the `beta` dist-tag. Live Discord verification requires your own bot token and test server.
