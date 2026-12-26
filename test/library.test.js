@@ -181,7 +181,7 @@ test('prefix turns on Message Content Intent once and keeps other flags', async 
 
 test('menu answers by choice and per-user handlers are never shared', async () => {
     const { bot, calls } = fakeBot({ footer: false });
-    bot.command('menu', panel().menu({ '\u{1F4B0} A': 'first', '<:b:123456789012345678> B': ctx => `id ${ctx.user.id}` }));
+    bot.command('menu', panel().menu({ '\u{1F4B0} A': 'first', '<:bb:123456789012345678> B': ctx => `id ${ctx.user.id}` }));
     bot.command('my', ctx => panel().button('Show', () => `data of ${ctx.user.id}`));
     bot.command('shop', ctx => panel().menu({ '\u{1F464} Mine': () => `menu of ${ctx.user.id}` }));
     const last = () => calls.at(-1).body.data.components[0];
