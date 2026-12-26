@@ -126,7 +126,8 @@ Nazwa: małe litery, cyfry, `-` i `_`, do 32 znaków. Typy opcji: `string`, `int
 | `.divider()` | Linia oddzielająca |
 | `.button(napis, odpowiedź, { style })` | Przycisk z gotową odpowiedzią |
 | `.buttons(button(...), ...)` | Rząd maksymalnie 5 przycisków |
-| `.select(id, ustawienia)` | Menu wyboru |
+| `.menu({ etykieta: odpowiedź })` | Menu wyboru z gotowymi odpowiedziami |
+| `.select(id, ustawienia)` | Menu wyboru z własnym id |
 | `.footer(true / false / 'podpis')` | Footer graficzny lub podpis |
 
 Limity: 4000 znaków i 40 komponentów.
@@ -137,6 +138,17 @@ Najprościej:
 
 ```js
 panel().button('Regulamin', 'Nie spamuj.');
+```
+
+Menu wyboru (do 25 pozycji):
+
+```js
+command('menu', panel()
+    .title('Sklep')
+    .menu({
+        'Cennik': 'Logo: 50 zł',
+        'Moje ID': ctx => ctx.user.id,
+    }));
 ```
 
 Z własnym id, gdy potrzebujesz logiki:
@@ -155,7 +167,7 @@ component('opinia:wyslij', ctx => ctx.reply(`Dzięki: ${ctx.fields.tekst}`, { ep
 - `modal(id, tytuł, pola)`: 1–5 pól `{ id, label, long, required, placeholder, max }`.
 - Id `sklep:kup:42` trafia do `component('sklep:kup', ...)` z `ctx.params` równym `['42']`.
 
-**Znany błąd:** nie używaj `.button(napis, funkcja)` w panelach tworzonych osobno dla każdego użytkownika, gdy funkcja korzysta ze zmiennych z zewnątrz. Bot może użyć danych innej osoby. Funkcja powinna czytać wyłącznie swój parametr `ctx`, np. `ctx => ctx.user.username`, a dodatkowe dane przekazuj przez `component` i id.
+Przyciski i menu z funkcją w panelach tworzonych osobno dla użytkownika dostają własne id i działają do restartu bota (maksymalnie 5000 ostatnich). Panele stałe działają także po restarcie.
 
 ## Pola automatyczne
 

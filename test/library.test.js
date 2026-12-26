@@ -178,3 +178,29 @@ test('prefix turns on Message Content Intent once and keeps other flags', async 
     assert.deepEqual(patches, [(1 << 13) | (1 << 19)]);
     await new Bot({ token: 't', rest: {}, logger: quiet }).enableIntents(); // nothing needed, no requests
 });
+
+test('menu answers by choice and per-user handlers are never shared', async () => {
+    const { bot, calls } = fakeBot({ footer: false });
+    bot.command('menu', panel().menu({ A: 'first', B: ctx => `id ${ctx.user.id}` }));
+    bot.command('my', ctx => panel().button('Show', () => `data of ${ctx.user.id}`));
+    bot.command('shop', ctx => panel().menu({ Mine: () => `menu of ${ctx.user.id}` }));
+    const last = () => calls.at(-1).body.data.components[0];
+    const idOf = () => last().components[0].components[0].custom_id;
+    const open = async (name, user) => {
+        await bot.dispatch('INTERACTION_CREATE', slash(name, { user: { id: user } }));
+        return idOf();
+    };
+    const use = async (custom_id, values) => {
+        await bot.dispatch('INTERACTION_CREATE', slash('', { type: 3, user: { id: '9' }, data: { custom_id, values } }));
+        return last().content;
+    };
+    const menu = await open('menu', '1');
+    assert.equal(await use(menu, ['0']), 'first');
+    assert.equal(await use(menu, ['1']), 'id 9');
+    for (const name of ['my', 'shop']) {
+        const [first, second] = [await open(name, '1'), await open(name, '2')];
+        assert.notEqual(first, second);
+        assert.match(await use(second, ['0']), / of 2$/);
+        assert.match(await use(first, ['0']), / of 1$/);
+    }
+});

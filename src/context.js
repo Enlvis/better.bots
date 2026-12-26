@@ -59,6 +59,7 @@ export class InteractionContext {
 
     /** First call replies, later calls send follow-ups. */
     async reply(input, options) {
+        this.bot.adopt(input, true);
         const { body, files } = toMessage(input, { ...options, ...this.bot.messageDefaults, user: this.user });
         if (this.replied) return this.bot.rest.post(this.#webhook, body, files);
         if (this.deferred) return this.edit(input, options);
@@ -72,6 +73,7 @@ export class InteractionContext {
     }
 
     async edit(input, options) {
+        this.bot.adopt(input, true);
         const { body, files } = toMessage(input, { ...options, ...this.bot.messageDefaults, user: this.user });
         const result = await this.bot.rest.patch(`${this.#webhook}/messages/@original`, body, files);
         this.replied = true;
@@ -80,6 +82,7 @@ export class InteractionContext {
 
     /** Replaces the message that holds the clicked component. */
     async update(input) {
+        this.bot.adopt(input, true);
         if (this.deferred || this.replied) return this.edit(input);
         const { body, files } = toMessage(input, { ...this.bot.messageDefaults, user: this.user });
         body.attachments ??= [];
@@ -106,6 +109,7 @@ export class MessageContext {
     }
 
     reply(input) {
+        this.bot.adopt(input, true);
         const { body, files } = toMessage(input, { ...this.bot.messageDefaults, user: this.user });
         body.flags &= ~Flags.Ephemeral;
         body.message_reference = { message_id: this.raw.id, fail_if_not_exists: false };

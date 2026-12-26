@@ -2,7 +2,7 @@
 
 A small Discord bot library written directly on the Discord API (gateway and REST), without discord.js.
 
-**Beta** (`0.2.0-beta.1`). This version breaks the 0.1 API.
+**Beta** (`0.2.0-beta.2`). This version breaks the 0.1 API.
 
 Full documentation (Polish): [docs/DOKUMENTACJA.md](docs/DOKUMENTACJA.md).
 

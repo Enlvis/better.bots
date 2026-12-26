@@ -1,6 +1,6 @@
 {
   "name": "@enlvis/better.bots",
-  "version": "0.2.0-beta.1",
+  "version": "0.2.0-beta.2",
   "description": "Discord bot library with Components V2, commands, storage and SVG graphics.",
   "type": "module",
   "main": "./src/index.js",

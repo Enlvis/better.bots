@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { Flags } from './constants.js';
@@ -39,7 +39,8 @@ export class Panel {
     #files = [];
     #names = new Set();
     #autoFooter; // undefined means: use the global setting
-    actions = new Map(); // handlers of buttons created with .button()
+    actions = new Map(); // handlers of .button() and .menu()
+    adopted = false;
 
     constructor({ accent = 0x8b5cf6 } = {}) {
         this.accent = accent;
@@ -100,6 +101,42 @@ export class Panel {
             return this;
         }
         return this.#add({ type: 1, components: [created] });
+    }
+
+    /** A select menu with answers: .menu({ Prices: '10 zl', Me: ctx => ctx.user.username }). */
+    menu(choices) {
+        const entries = Object.entries(choices ?? {});
+        need(entries.length >= 1 && entries.length <= 25, 'A menu needs 1-25 choices.');
+        for (const [label, answer] of entries) {
+            need(label.length <= 100, 'A menu label can have up to 100 characters.');
+            need(['string', 'function'].includes(typeof answer) || answer instanceof Panel,
+                'A menu choice needs an answer: a text, a panel or a function.');
+        }
+        const source = entries.map(([label, answer]) =>
+            [label, answer instanceof Panel ? JSON.stringify(answer.#children) : String(answer)]);
+        const id = `auto-${createHash('sha256').update(JSON.stringify(source)).digest('hex').slice(0, 16)}`;
+        const fixed = entries.every(([, answer]) => typeof answer === 'string');
+        // The handler returns the chosen answer and the bot sends it.
+        const handler = ctx => {
+            const answer = entries[Number(ctx.values[0])]?.[1];
+            return typeof answer === 'function' ? answer(ctx) : answer;
+        };
+        this.actions.set(id, Object.assign(handler, { key: fixed ? id : undefined, choices: entries }));
+        return this.select(id, { options: entries.map(([label], i) => ({ label, value: String(i) })) });
+    }
+
+    /** Gives a generated component a unique id, so two users never share one handler. */
+    isolate(id) {
+        const next = `${id}-${randomBytes(6).toString('hex')}`;
+        const walk = component => {
+            if (component.custom_id === id) component.custom_id = next;
+            component.components?.forEach(walk);
+            if (component.accessory) walk(component.accessory);
+        };
+        this.#children.forEach(walk);
+        this.actions.set(next, this.actions.get(id));
+        this.actions.delete(id);
+        return next;
     }
 
     buttons(...buttons) {

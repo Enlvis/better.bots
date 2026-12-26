@@ -16,6 +16,7 @@ export class Bot {
     #listeners = new Map();
     #cooldowns = new Map();
     #footerDefault = true;
+    #temporary = new Set();
 
     constructor({ token, prefix, intents = 0, guildId, logger = createLogger(), rest, WebSocket, footer = {} } = {}) {
         if (!token) throw new TypeError('A bot token is required.');
@@ -72,13 +73,28 @@ export class Bot {
         return { footerImage: this.footerImage, footerDefault: this.#footerDefault };
     }
 
-    /** Registers the handlers of a panel's .button() calls, including nested panels. */
-    adopt(view) {
-        if (!(view instanceof Panel)) return view;
-        for (const [id, answer] of view.actions) {
-            if (this.components.has(id)) continue;
-            this.components.set(id, ctx => this.#answer(ctx, answer, { ephemeral: true }));
-            this.adopt(answer);
+    /**
+     * Registers the handlers of a panel's .button() and .menu() calls, including nested panels.
+     * A dynamic panel (built for one request) gets its own ids for answers that are not plain text.
+     */
+    adopt(view, dynamic = false) {
+        if (!(view instanceof Panel) || view.adopted) return view;
+        view.adopted = true;
+        for (const [original, answer] of [...view.actions]) {
+            let id = original;
+            if (dynamic && typeof answer !== 'string' && answer.key === undefined) {
+                id = view.isolate(original);
+                this.#temporary.add(id);
+                // Keep memory bounded: the oldest per-request handlers are dropped.
+                if (this.#temporary.size > 5000) {
+                    const [oldest] = this.#temporary;
+                    this.#temporary.delete(oldest);
+                    this.components.delete(oldest);
+                }
+            }
+            if (!this.components.has(id)) this.components.set(id, ctx => this.#answer(ctx, answer, { ephemeral: true }));
+            this.adopt(answer, dynamic);
+            for (const [, choice] of answer.choices ?? []) this.adopt(choice, dynamic);
         }
         return view;
     }
@@ -86,7 +102,7 @@ export class Bot {
     async #answer(ctx, answer, options) {
         const result = typeof answer === 'function' ? await answer(ctx) : answer;
         // A function may also reply on its own and return nothing.
-        if (typeof result === 'string' || result instanceof Panel) await ctx.reply(this.adopt(result), options);
+        if (typeof result === 'string' || result instanceof Panel) await ctx.reply(this.adopt(result, true), options);
     }
 
     command(command, summary, build, extra = {}) {
@@ -112,7 +128,7 @@ export class Bot {
                 run: async ctx => {
                     const view = fixed ? build : panel();
                     if (!fixed) await build(view, ctx);
-                    if (!ctx.replied) await ctx.reply(this.adopt(view));
+                    if (!ctx.replied) await ctx.reply(this.adopt(view, !fixed));
                 },
             };
             this.adopt(build);

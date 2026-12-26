@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-beta.2
+
+- Added `panel().menu()`.
+- Fixed: function buttons in per-user panels could use another user's data.
+
 ## 0.2.0-beta.1
 
 - Fixed `npx` on Windows: the command is now `better-bots`.
