@@ -15,7 +15,7 @@
 - Ticket system: `tickets()`.
 - `global().prefix()`; admin commands are refused over prefix.
 - Privileged intents are enabled automatically when needed.
-- `npx better.bots` project generator and `folder()`; package renamed to `better.bots`.
+- `npx better.bots` project generator and `folder()`; package renamed to `@enlvis/better.bots`.
 - JSON store, error handling, SVG-based graphics and progress card.
 
 ## 0.1-beta

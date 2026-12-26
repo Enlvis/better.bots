@@ -18,7 +18,7 @@ Full documentation (Polish): [docs/DOKUMENTACJA.md](docs/DOKUMENTACJA.md).
 ## The shortest bot
 
 ```js
-import { command, panel, start } from 'better.bots';
+import { command, panel, start } from '@enlvis/better.bots';
 
 command('hej', 'Hello!');
 
@@ -90,7 +90,7 @@ A `footer.png` that you add or edit yourself is used as it is. Delete it to gene
 ## Without `bot.`
 
 ```js
-import { command, component, global, panel, button, start, env } from 'better.bots';
+import { command, component, global, panel, button, start, env } from '@enlvis/better.bots';
 
 global().name('My server');
 
@@ -141,7 +141,7 @@ export default {
 ```
 
 ```js
-import { Bot } from 'better.bots';
+import { Bot } from '@enlvis/better.bots';
 
 const bot = new Bot({ token: process.env.DISCORD_TOKEN, prefix: '!' });
 await bot.load('./commands');

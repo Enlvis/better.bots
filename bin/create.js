@@ -13,12 +13,12 @@ const target = resolve(args.find(arg => !arg.startsWith('-')) ?? '.');
 const spec = process.env.BETTER_BOTS_SPEC || `^${version}`;
 
 const files = {
-    'index.js': `import { folder, start } from 'better.bots';
+    'index.js': `import { folder, start } from '@enlvis/better.bots';
 
 folder('./src'); // every .js file in src is loaded
 start();         // DISCORD_TOKEN from .env
 `,
-    'src/komendy.js': `import { command, panel } from 'better.bots';
+    'src/komendy.js': `import { command, panel } from '@enlvis/better.bots';
 
 command('hej', 'Cześć {name}!');
 
@@ -39,7 +39,7 @@ data/
         private: true,
         type: 'module',
         scripts: { start: 'node index.js' },
-        dependencies: { 'better.bots': spec },
+        dependencies: { '@enlvis/better.bots': spec },
     }, null, 2)}
 `,
 };
@@ -96,8 +96,8 @@ if (!createOnly) {
     console.log('\nInstaluję zależności...');
     run('npm', ['install']);
     // An existing package.json may not list the library yet.
-    if (!existsSync(join(target, 'node_modules', 'better.bots'))) {
-        run('npm', ['install', process.env.BETTER_BOTS_SPEC || `better.bots@${spec}`]);
+    if (!existsSync(join(target, 'node_modules', '@enlvis', 'better.bots'))) {
+        run('npm', ['install', process.env.BETTER_BOTS_SPEC || `@enlvis/better.bots@${spec}`]);
     }
     if (await ensureToken()) {
         console.log('\nUruchamiam bota (Ctrl+C zatrzymuje)...');

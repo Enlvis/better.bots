@@ -1,5 +1,5 @@
 {
-  "name": "better.bots",
+  "name": "@enlvis/better.bots",
   "version": "0.2.0-beta.0",
   "description": "Discord bot library with Components V2, commands, storage and SVG graphics.",
   "type": "module",
@@ -35,5 +35,8 @@
   },
   "bin": {
     "better.bots": "bin/create.js"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

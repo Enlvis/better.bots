@@ -47,14 +47,14 @@ GUILD_ID=id_serwera
 Najszybciej:
 
 ```sh
-npx better.bots
+npx @enlvis/better.bots
 ```
 
 Polecenie tworzy pliki, instaluje zależności, pyta o token (nie pokazuje go) i uruchamia bota.
 Z `--no-start` tworzy same pliki.
 
 Powstaną `src/`, `assets/`, `index.js`, `.env`, `.gitignore` i `package.json`. Istniejące pliki nie są nadpisywane.
-`npx better.bots moj-bot` tworzy projekt w nowym folderze. Komendy dopisujesz w plikach w `src/`.
+`npx @enlvis/better.bots moj-bot` tworzy projekt w nowym folderze. Komendy dopisujesz w plikach w `src/`.
 Polecenie zadziała po opublikowaniu paczki na npm.
 
 Ręcznie:
@@ -62,7 +62,7 @@ Ręcznie:
 Plik `index.js`:
 
 ```js
-import { command, panel, start } from 'better.bots';
+import { command, panel, start } from '@enlvis/better.bots';
 
 command('hej', 'Cześć {name}!');
 
