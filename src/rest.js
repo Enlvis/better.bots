@@ -16,6 +16,7 @@ export class REST {
     #token;
     #queues = new Map();
     #globalUntil = 0;
+    #until = new Map(); // route -> time when its rate limit resets
 
     constructor(token, { fetch: fetchImpl = globalThis.fetch, wait = sleep, retries = 3 } = {}) {
         this.#token = token;
@@ -34,21 +35,23 @@ export class REST {
         // Requests sharing a route run one after another.
         const key = `${method} ${path.replace(/(?<!\/(?:channels|guilds|webhooks))\/\d{16,20}/g, '/:id')}`;
         const previous = this.#queues.get(key) ?? Promise.resolve();
-        const run = previous.catch(() => {}).then(() => this.#send(method, path, body, files));
+        const run = previous.catch(() => {}).then(() => this.#send(method, path, body, files, key));
         this.#queues.set(key, run);
         const cleanup = () => { if (this.#queues.get(key) === run) this.#queues.delete(key); };
         run.then(cleanup, cleanup);
         return run;
     }
 
-    async #send(method, path, body, files = []) {
+    async #send(method, path, body, files = [], key = '') {
         // Interaction and webhook tokens must never end up in logs.
         const route = `${method} ${path.replace(/\/(interactions|webhooks)\/(\d+)\/[^/]+/, '/$1/$2/:token')}`;
         for (let attempt = 0; ; attempt++) {
-            const pause = this.#globalUntil - Date.now();
+            // Wait only when this route (or everything) is out of requests.
+            const pause = Math.max(this.#globalUntil, this.#until.get(key) ?? 0) - Date.now();
             if (pause > 0) await this.wait(pause);
+            this.#until.delete(key);
 
-            const headers = { Authorization: `Bot ${this.#token}`, 'User-Agent': 'DiscordBot (better.bots, 0.2)' };
+            const headers = { Authorization: `Bot ${this.#token}`, 'User-Agent': 'DiscordBot (better.bots, 0.4)' };
             let payload;
             if (files.length) {
                 payload = new FormData();
@@ -77,8 +80,9 @@ export class REST {
             }
             if (!response.ok) throw new DiscordAPIError(response.status, data, route);
 
+            // The result is returned at once; the next request on this route waits if needed.
             if (response.headers.get('x-ratelimit-remaining') === '0') {
-                await this.wait(Number(response.headers.get('x-ratelimit-reset-after') ?? 0) * 1000);
+                this.#until.set(key, Date.now() + Number(response.headers.get('x-ratelimit-reset-after') ?? 0) * 1000);
             }
             return data;
         }

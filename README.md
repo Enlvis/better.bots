@@ -5,7 +5,7 @@
 
 A simple Discord bot library for JavaScript with full **Components V2**, written directly on the Discord API (no discord.js).
 
-**Beta** (`0.3.0-beta.0`). Full documentation in Polish: [docs/DOKUMENTACJA.md](docs/DOKUMENTACJA.md).
+**Beta** (`0.4.0-beta.0`). Full documentation in Polish: [docs/DOKUMENTACJA.md](docs/DOKUMENTACJA.md).
 
 ## Start
 
@@ -37,7 +37,7 @@ start();
 - **Messages:** send, edit, delete, DM, reactions, polls, webhooks, silent component acknowledgement.
 - **Bot:** status, automatic sharding, cache, friendly events (`on('join', ...)`), automatic intents, application emojis as `:name:`.
 - **Activities:** `activity('./page', { tunnel: true })` serves your web page inside Discord, can make it public and tells you what to set in the Developer Portal.
-- **Ready systems (one line each):** `welcome`, `goodbye`, `when` (auto-replies), `points` (with ranking), `poll`, `tickets`.
+- **Ready systems (one line each):** `moderation`, `levels`, `roles`, `giveaway`, `verify`, `welcome`, `goodbye`, `when` (auto-replies), `points`, `poll`, `tickets`.
 - **Extras:** JSON store, SVG graphics, auto-generated footer image.
 
 Not supported yet: voice.

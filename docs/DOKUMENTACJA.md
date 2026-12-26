@@ -400,6 +400,48 @@ global().status('Na {servers} serwerach');                                // sta
 - `points` zapisuje dane w `data/punkty.json`. Dodawać i zabierać mogą tylko administratorzy, a `goal` pokazuje pasek postępu. Nazwa jest dowolna, np. `points('monety')`.
 - W statusie działają `{servers}` i `{members}`.
 
+### Moderacja
+
+```js
+moderation({ logChannel: 'ID_KANALU' });
+```
+
+Dodaje `/ban`, `/kick`, `/timeout` (minuty, `0` zdejmuje wyciszenie) i `/clear` (1–100 wiadomości). Każda komenda wymaga uprawnienia Discorda: banowania, wyrzucania, wyciszania lub zarządzania wiadomościami. Bot sprawdza je przy każdym użyciu. Przed banem i wyrzuceniem wysyła osobie DM z powodem, a każdą akcję zapisuje na kanale logów. Nie da się użyć tych komend na sobie ani na bocie. `/clear` usuwa tylko wiadomości młodsze niż 14 dni, bo tak działa Discord.
+
+### Poziomy
+
+```js
+levels({ roles: { 5: 'ID_ROLI', 10: 'ID_ROLI' } });
+```
+
+Za wiadomości osoba dostaje XP (domyślnie 15–25, raz na minutę), a po awansie bot gratuluje i nadaje role z `roles`. `/poziom sprawdz` pokazuje kartę z paskiem postępu, a `/poziom ranking` dziesiątkę najlepszych. Opcje: `xp: [min, max]`, `cooldown` (sekundy), `channel` (kanał na gratulacje), `message` (tekst z `{mention}`, `{name}`, `{level}`).
+
+### Role do wyboru
+
+```js
+roles({ '🎮 Gracz': 'ID_ROLI', '🎨 Artysta': 'ID_ROLI' });
+```
+
+Administrator wpisuje `/role`, a bot wysyła panel z przyciskami. Kliknięcie dodaje rolę, a ponowne ją zdejmuje. Opcje: `menu: true` (menu wyboru zamiast przycisków, etykiety wtedy z emoji), `title`, `text`, `command` (inna nazwa komendy, gdy chcesz kilka paneli).
+
+### Giveaway
+
+```js
+giveaway();
+```
+
+`/giveaway start nagroda czas zwyciezcy` (czas jak `30m`, `2h`, `1d`) wysyła panel z przyciskiem „Dołącz”, który zapisuje albo wypisuje osobę. Bot sam losuje i ogłasza zwycięzców, także po restarcie. `/giveaway reroll wiadomosc` (ID wiadomości z giveawayem) losuje ponownie. Komendy wymagają uprawnienia zarządzania serwerem.
+
+### Weryfikacja
+
+```js
+verify('ID_ROLI', { captcha: true });
+```
+
+Administrator wpisuje `/weryfikacja`, a bot wysyła panel z przyciskiem nadającym rolę. Z `captcha: true` osoba najpierw rozwiązuje proste działanie w formularzu. Opcje: `title`, `text`, `label`, `command`.
+
+**Uprawnienia bota:** systemy z rolami (poziomy, role, weryfikacja) potrzebują **Zarządzania rolami**, a rola bota musi być wyżej niż nadawane role. Moderacja potrzebuje uprawnień do akcji, które wykonuje. Gdy ich brakuje, użytkownik dostaje czytelny komunikat.
+
 ## Tickety
 
 ```js
@@ -445,7 +487,7 @@ await bot.start();
 - **Sharding:** `shards: 'auto'` (domyślnie) pyta Discorda o liczbę shardów i uruchamia je w dozwolonym tempie. Przy małym bocie to jeden shard.
 - **Cache:** `bot.guilds`, `bot.channels` (z wątkami) i `bot.users` (ostatnie 10 000 osób).
 - **Zapytania do API:** `bot.rest.get/post/put/patch/delete(ścieżka, treść)` z obsługą limitów.
-- Deklaracje `activity`, `welcome`, `goodbye`, `when`, `points`, `command`, `userCommand`, `messageCommand`, `component`, `on`, `global`, `tickets` i `folder` są wczytywane przy `start()`.
+- Deklaracje `activity`, `welcome`, `goodbye`, `when`, `points`, `moderation`, `levels`, `roles`, `giveaway`, `verify`, `command`, `userCommand`, `messageCommand`, `component`, `on`, `global`, `tickets` i `folder` są wczytywane przy `start()`.
 
 ## Problemy i ograniczenia
 

@@ -53,7 +53,7 @@ test('subcommand runs with full option objects and admin is checked at run time'
     }));
     assert.equal(seen, '<@9> ola');
     await bot.dispatch('INTERACTION_CREATE', interaction(2, { name: 'ban' }));
-    assert.match(lastText(calls), /administracji/);
+    assert.match(lastText(calls), /uprawnień/);
 });
 
 test('autocomplete filters a list or calls a function', async () => {

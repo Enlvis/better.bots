@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0-beta.0
+
+- Ready systems: `moderation()` (/ban, /kick, /timeout, /clear with logs), `levels()` (XP, cards, role rewards, ranking),
+  `roles()` (self-assign panel), `giveaway()` (automatic draw, reroll, survives restarts), `verify()` (optional captcha).
+- Commands with `permissions` are checked at run time, like `admin`.
+- Fixed: a rate-limited route no longer delays the result of the request that used the last slot.
+- Fixed: a ticket channel is removed when its first message cannot be sent.
+- `bot.interval(fn, ms)` runs code regularly and stops with the bot.
+
 ## 0.3.0-beta.0
 
 - Commands: subcommands and groups (`'ticket otworz'`), short option form, choices, min/max, autocomplete,

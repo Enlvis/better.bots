@@ -98,17 +98,24 @@ export function setupTickets(bot, options = {}) {
         });
         store.set(ownerKey, channel.id);
         store.set(`ticket:${channel.id}`, { number, owner: ctx.user.id });
-
-        const ping = staffRole ? ` <@&${staffRole}>` : '';
-        const view = panel()
-            .title(`Ticket #${number}: ${labels[ctx.params[0]] ?? texts.open}`)
-            .text(`Od: <@${ctx.user.id}>${ping}`)
-            .text(ctx.fields.problem)
-            .buttons(button(texts.claim, { id: 'ticket:claim', style: 'secondary' }),
-                button(texts.close, { id: 'ticket:close', style: 'danger' }));
-        const { body, files } = toMessage(view, bot.messageDefaults);
-        body.allowed_mentions = { users: [ctx.user.id], roles: staffRole ? [staffRole] : [] };
-        await bot.rest.post(`/channels/${channel.id}/messages`, body, files);
+        try {
+            const ping = staffRole ? ` <@&${staffRole}>` : '';
+            const view = panel()
+                .title(`Ticket #${number}: ${labels[ctx.params[0]] ?? texts.open}`)
+                .text(`Od: <@${ctx.user.id}>${ping}`)
+                .text(ctx.fields.problem)
+                .buttons(button(texts.claim, { id: 'ticket:claim', style: 'secondary' }),
+                    button(texts.close, { id: 'ticket:close', style: 'danger' }));
+            const { body, files } = toMessage(view, bot.messageDefaults);
+            body.allowed_mentions = { users: [ctx.user.id], roles: staffRole ? [staffRole] : [] };
+            await bot.rest.post(`/channels/${channel.id}/messages`, body, files);
+        } catch (error) {
+            // Without the first message the ticket has no close button, so remove it.
+            store.delete(ownerKey);
+            store.delete(`ticket:${channel.id}`);
+            await bot.rest.delete(`/channels/${channel.id}`).catch(() => {});
+            throw error;
+        }
         await ctx.reply(`Twój ticket: <#${channel.id}>`);
     }));
 

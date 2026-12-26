@@ -1,11 +1,12 @@
 // Pełny bot better.bots, bez ani jednej funkcji.
 // .env: DISCORD_TOKEN=...  GUILD_ID=...
 import {
-    activity, command, form, global, goodbye, messageCommand, panel, points, poll,
-    start, tickets, userCommand, welcome, when,
+    activity, command, form, giveaway, global, goodbye, levels, messageCommand, moderation, panel,
+    points, poll, roles, start, tickets, userCommand, verify, welcome, when,
 } from '@enlvis/better.bots';
 
-const KANAL = '123456789012345678'; // ID kanału powitań
+const KANAL = '123456789012345678';  // ID kanału powitań i logów
+const ROLA = '234567890123456789';   // ID roli dla zweryfikowanych
 
 // Ustawienia
 global()
@@ -53,5 +54,10 @@ tickets({ types: ['Pomoc', 'Zakup'] });
 welcome(KANAL, 'Witaj {mention} na {server}! Jest nas {count}.');
 goodbye(KANAL, '{name} opuścił serwer.');
 when('cześć', 'Hej {name}!');
+moderation({ logChannel: KANAL });
+levels({ roles: { 5: ROLA } });
+roles({ '🎮 Gracz': ROLA });
+giveaway();
+verify(ROLA, { captcha: true });
 
 start();

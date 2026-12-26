@@ -56,6 +56,7 @@ export class Bot {
     #footerDefault = true;
     #temporary = new Set();
     #timers = [];
+    #intervals = [];
     #activities = new Set();
 
     constructor({ token, prefix, intents = 0, guildId, logger = createLogger(), rest, WebSocket, footer = {}, shards = 'auto' } = {}) {
@@ -408,6 +409,14 @@ export class Bot {
         return this.rest.post(`/channels/${channelId}/messages`, new Poll(question, answers, options).body(this.emojis));
     }
 
+    /** Runs fn every ms while the bot runs (stopped with the bot). */
+    interval(fn, ms) {
+        const timer = setInterval(() => Promise.resolve().then(fn).catch(error => this.logger.error('Interval failed', error)), ms);
+        timer.unref?.();
+        this.#intervals.push(timer);
+        return timer;
+    }
+
     typing(channelId) { return this.rest.post(`/channels/${channelId}/typing`); }
 
     // ----- Connection -----
@@ -496,6 +505,8 @@ export class Bot {
 
     stop() {
         clearTimeout(this.statusTimer);
+        for (const timer of this.#intervals) clearInterval(timer);
+        this.#intervals = [];
         for (const timer of this.#timers) clearTimeout(timer);
         this.#timers = [];
         for (const activity of this.#activities) activity.close();
@@ -674,10 +685,12 @@ export class Bot {
         const until = this.#cooldowns.get(key) ?? 0;
         await this.#safely(context, async () => {
             if (until > now) throw new UsageError(`Poczekaj ${Math.ceil((until - now) / 1000)} s.`);
-            if (command.admin) {
-                // A prefix message carries no permissions, so admin commands stay slash-only.
+            if (command.admin || command.permissions) {
+                // A prefix message carries no permissions, so these commands stay slash-only.
                 if (context instanceof MessageContext) throw new UsageError(`Użyj /${command.name}.`);
-                if (!(BigInt(context.member?.permissions ?? 0) & ADMINISTRATOR)) throw new UsageError('Tylko dla administracji.');
+                const has = BigInt(context.member?.permissions ?? 0);
+                const needed = command.admin ? ADMINISTRATOR : BigInt(command.permissions);
+                if (!(has & ADMINISTRATOR) && (has & needed) !== needed) throw new UsageError('Nie masz uprawnień do tej komendy.');
             }
             if (context instanceof MessageContext) context.options = parseArgs(command.options, context.args);
             // Option values are placeholders too: {gra}, {osoba}.
