@@ -5,6 +5,7 @@
 - Commands: subcommands and groups (`'ticket otworz'`), short option form, choices, min/max, autocomplete,
   channel types, mentionable, right-click user and message commands, `dm`, `everywhere`, `nsfw`, translations.
 - Options of type user, role, channel and attachment are full objects that print as mentions.
+- Option values work as placeholders: `{gra}`.
 - Components V2: thumbnails, galleries, files, collapsibles, big separators, spoilers, overflow menu (`more`),
   premium buttons, user/role/channel/mentionable menus (`pick`), link buttons from URLs.
 - Forms (`form()`): selects, file upload, radio, checkboxes, checkbox, color picker, text; values as placeholders.

@@ -274,6 +274,7 @@ Formularz może być też odpowiedzią przycisku: `.button('Napisz opinię', for
 | `{selected}` | Wybór z menu osób, ról lub kanałów |
 | `{target}` | Cel komendy pod prawym przyciskiem |
 | `{Nazwa pola}` | Wartość z formularza |
+| `{nazwa opcji}` | Wartość opcji komendy, np. `{gra}` |
 
 **Emoji bota.** Dodaj emoji w Developer Portal (Twoja aplikacja, zakładka **Emojis**). Przy starcie bot pobiera je sam i piszesz `:nazwa:` w tekstach, przyciskach, menu, reakcjach i ankietach. Nazwy pojawiają się w logach przy starcie.
 

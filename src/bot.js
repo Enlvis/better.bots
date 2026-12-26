@@ -672,6 +672,8 @@ export class Bot {
                 if (!(BigInt(context.member?.permissions ?? 0) & ADMINISTRATOR)) throw new UsageError('Tylko dla administracji.');
             }
             if (context instanceof MessageContext) context.options = parseArgs(command.options, context.args);
+            // Option values are placeholders too: {gra}, {osoba}.
+            for (const [name, value] of Object.entries(context.options)) context.placeholders[name] ??= String(value);
             if (command.cooldown) {
                 this.#cooldowns.set(key, now + command.cooldown * 1000);
                 setTimeout(() => this.#cooldowns.delete(key), command.cooldown * 1000).unref();
