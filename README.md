@@ -3,9 +3,9 @@
 [![npm](https://img.shields.io/npm/v/@enlvis/better.bots)](https://www.npmjs.com/package/@enlvis/better.bots)
 [![Check](https://github.com/Enlvis/better.bots/actions/workflows/ci.yml/badge.svg)](https://github.com/Enlvis/better.bots/actions/workflows/ci.yml)
 
-A simple Discord bot library for JavaScript with full **Components V2**, written directly on the Discord API (no discord.js).
+A simple bot library for JavaScript: **one code for Discord, Telegram and Slack**. Full **Components V2** on Discord, written directly on the platform APIs (no discord.js).
 
-**Beta** (`0.4.0-beta.0`). Full documentation in Polish: [docs/DOKUMENTACJA.md](docs/DOKUMENTACJA.md).
+**Beta** (`0.5.0-beta.0`). Full documentation in Polish: [docs/DOKUMENTACJA.md](docs/DOKUMENTACJA.md).
 
 ## Start
 
@@ -28,6 +28,47 @@ command('panel', panel()
 
 start();
 ```
+
+## Platforms
+
+Choose them in `setting/platform.json` (one, two or all):
+
+```json
+{ "discord": true, "telegram": true, "slack": false }
+```
+
+Tokens go to `.env`: `DISCORD_TOKEN`, `TELEGRAM_TOKEN`, `SLACK_BOT_TOKEN` + `SLACK_APP_TOKEN`. Setup steps are in the [documentation](docs/DOKUMENTACJA.md#platformy-discord-telegram-slack).
+
+| Feature | Discord | Telegram | Slack |
+| --- | --- | --- | --- |
+| Commands, placeholders, cooldowns | ✅ | ✅ | ✅ |
+| Subcommands (`'points add'`) | ✅ | ✅ typed | ✅ typed |
+| Command options | ✅ native fields | ⚠️ typed as text | ⚠️ typed as text |
+| Autocomplete | ✅ | ❌ | ❌ |
+| Right-click user and message commands | ✅ | ❌ | ❌ |
+| Command registration | ✅ automatic | ✅ automatic | ⚠️ via generated manifest |
+| Admin-only commands | ✅ server permissions | ✅ group admins | ✅ workspace admins |
+| Text, headers, lists | ✅ | ✅ | ✅ |
+| Images, galleries, files | ✅ | ✅ | ✅ |
+| Thumbnail next to text (`section`) | ✅ | ⚠️ sent as a photo | ✅ |
+| Collapsible blocks (`collapse`) | ✅ | ✅ expandable quote | ⚠️ always open |
+| Panel color | ✅ | ❌ | ✅ side line |
+| Buttons and link buttons | ✅ | ✅ | ✅ |
+| Menus with answers (`menu`) | ✅ | ⚠️ as buttons | ✅ |
+| User and channel pickers (`pick`) | ✅ | ❌ | ✅ (no roles) |
+| Overflow menu (`more`) | ✅ | ⚠️ as buttons | ✅ up to 5 |
+| Premium button | ✅ | ❌ | ❌ |
+| Forms (`form`) | ✅ pop-up | ⚠️ questions one by one | ✅ pop-up |
+| Private (ephemeral) replies | ✅ | ⚠️ pop-up up to 200 chars | ✅ |
+| `:name:` emojis | ✅ app emojis | ❌ | ✅ Slack emojis |
+| Polls (`poll`) | ✅ | ✅ | ⚠️ buttons, votes in memory |
+| `welcome`, `goodbye`, `when` | ✅ | ✅ | ✅ |
+| Send, edit, delete, DM, react | ✅ | ✅ (DM after `/start`) | ✅ |
+| Bot status | ✅ | ❌ | ❌ |
+| Activities (web pages) | ✅ | ❌ | ❌ |
+| Tickets, moderation, levels, roles, giveaway, verify, points | ✅ | ❌ | ❌ |
+
+✅ works, ⚠️ works differently, ❌ not available (skipped on that platform with a log message).
 
 ## Features
 

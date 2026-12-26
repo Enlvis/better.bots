@@ -1,10 +1,10 @@
 import { Flags, OptionTypes } from './constants.js';
-import { Panel } from './components.js';
+import { Panel, Poll } from './components.js';
 
 const escape = value => String(value ?? '').replace(/[\\*_~`|]/g, '\\$&');
 
 /** Fills placeholders and application emojis without changing the original message. */
-function fill(component, values, emojis) {
+function fill(component, values, emojis, strict = true) {
     const copy = { ...component };
     if (copy.type === 10) {
         copy.content = copy.content.replace(/\{([^{}\n]{1,45})\}/g, (match, key) => (key in values ? values[key] : match));
@@ -16,13 +16,14 @@ function fill(component, values, emojis) {
     }
     if (copy.emoji?.pending) {
         const emoji = emojis?.get(copy.emoji.name);
-        if (!emoji) throw new Error(`Emoji :${copy.emoji.name}: is not added to this application.`);
-        copy.emoji = { id: emoji.id, name: emoji.name, animated: emoji.animated };
+        // Other platforms keep the :name: text instead of failing.
+        if (!emoji && strict) throw new Error(`Emoji :${copy.emoji.name}: is not added to this application.`);
+        copy.emoji = emoji ? { id: emoji.id, name: emoji.name, animated: emoji.animated } : { name: `:${copy.emoji.name}:`, shortcode: true };
     }
     for (const key of ['components', 'options', 'items', 'groups']) {
-        if (copy[key]) copy[key] = copy[key].map(child => fill(child, values, emojis));
+        if (copy[key]) copy[key] = copy[key].map(child => fill(child, values, emojis, strict));
     }
-    if (copy.accessory) copy.accessory = fill(copy.accessory, values, emojis);
+    if (copy.accessory) copy.accessory = fill(copy.accessory, values, emojis, strict);
     return copy;
 }
 
@@ -40,15 +41,16 @@ export function userValues(user, extra = {}) {
 }
 
 /** Accepts a string, a Panel or a raw message object and returns { body, files }. */
-export function toMessage(input, { ephemeral = false, footerImage, footerDefault, user, values, emojis, ping = false } = {}) {
+export function toMessage(input, { ephemeral = false, footerImage, footerDefault, user, values, emojis, ping = false, strictEmojis = true } = {}) {
     let message;
+    if (input instanceof Poll) return { body: { ...input.body(emojis), flags: ephemeral ? Flags.Ephemeral : undefined }, files: [] };
     if (input instanceof Panel) message = input.build({ footerImage, footerDefault });
     else if (typeof input === 'string') message = { components: [{ type: 10, content: input }], flags: Flags.ComponentsV2 };
     else message = { ...input };
 
     const { files = [], ...body } = message;
     const placeholders = userValues(user, values);
-    if (body.components) body.components = body.components.map(component => fill(component, placeholders, emojis));
+    if (body.components) body.components = body.components.map(component => fill(component, placeholders, emojis, strictEmojis));
     body.allowed_mentions ??= ping ? { parse: ['users', 'roles'] } : { parse: [] };
     if (ephemeral) body.flags = (body.flags ?? 0) | Flags.Ephemeral;
     if (files.length) body.attachments = files.map((file, id) => ({ id, filename: file.name }));
@@ -235,6 +237,7 @@ export class InteractionContext {
 
 export class MessageContext {
     placeholders = {};
+    permissionless = true;
 
     constructor(bot, message, args) {
         this.bot = bot;

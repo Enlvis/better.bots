@@ -35,6 +35,13 @@ export function duration(text) {
 
 const roleRoute = (guildId, userId, roleId) => `/guilds/${guildId}/members/${userId}/roles/${roleId}`;
 
+/** Systems built on Discord servers, roles and channels run only on Discord. */
+function discordOnly(bot, name) {
+    if (bot.platform === 'discord') return false;
+    bot.logger.info(`[${bot.platform}] ${name} works only on Discord, skipped.`);
+    return true;
+}
+
 /**
  * welcome('ID_KANALU', 'Witaj {mention}!') posts when someone joins.
  * The message may be a text or a panel; {name}, {mention}, {server} and {count} are filled in.
@@ -44,10 +51,16 @@ export const welcome = (channelId, message) => declare(bot => memberMessage(bot,
 /** goodbye('ID_KANALU', '{name} wyszedł.') posts when someone leaves. */
 export const goodbye = (channelId, message) => declare(bot => memberMessage(bot, 'leave', channelId, message, false));
 
+/**
+ * The channel may be one ID (used on Discord; elsewhere the chat where it happened)
+ * or one per platform: { discord: 'ID', telegram: '-100...', slack: 'C123' }.
+ */
 function memberMessage(bot, event, channelId, message, ping) {
     bot.on(event, data => {
         const guild = bot.guilds.get(data.guild_id);
-        return bot.send(channelId, message, {
+        const target = typeof channelId === 'object' ? channelId[bot.platform] : bot.platform === 'discord' ? channelId : data.channel_id;
+        if (!target) return undefined;
+        return bot.send(target, message, {
             user: data.user,
             ping,
             values: { server: guild?.name ?? '', count: String(guild?.member_count ?? '') },
@@ -73,6 +86,7 @@ export const when = (text, answer, { exact = false } = {}) => declare(bot => {
  * Options: { goal: 1000 } shows a progress bar towards a goal.
  */
 export const points = (name = 'punkty', { goal, store = new Store(`data/${name}.json`) } = {}) => declare(bot => {
+    if (discordOnly(bot, 'points()')) return;
     const key = id => `user:${id}`;
     const change = sign => ctx => {
         const { osoba, ile } = ctx.options;
@@ -109,6 +123,7 @@ export const points = (name = 'punkty', { goal, store = new Store(`data/${name}.
  * Each needs the matching Discord permission; actions are logged when logChannel is set.
  */
 export const moderation = ({ logChannel } = {}) => declare(bot => {
+    if (discordOnly(bot, 'moderation()')) return;
     const reasonText = reason => reason || 'brak';
     const log = (action, ctx, target, reason) => logChannel && bot.send(logChannel, panel()
         .title(action)
@@ -173,6 +188,7 @@ export const levels = ({
     message = 'GG {mention}! Masz teraz poziom **{level}**.',
     store = new Store('data/poziomy.json'),
 } = {}) => declare(bot => {
+    if (discordOnly(bot, 'levels()')) return;
     const needed = level => 5 * level * level + 50 * level + 100; // XP from this level to the next
     const last = new Map();
     const rewards = Object.entries(roles).map(([level, role]) => [Number(level), role]);
@@ -227,6 +243,7 @@ export const levels = ({
  * where everyone adds or removes these roles. Options: command, title, text, menu (a select instead of buttons).
  */
 export const roles = (choices, { command = 'role', title = 'Wybierz role', text = 'Kliknij, aby dodać lub usunąć rolę.', menu = false } = {}) => declare(bot => {
+    if (discordOnly(bot, 'roles()')) return;
     const entries = Object.entries(choices ?? {});
     if (entries.length < 1 || entries.length > 25) throw new TypeError('roles() takes 1-25 roles.');
     for (const [, role] of entries) {
@@ -273,6 +290,7 @@ export const roles = (choices, { command = 'role', title = 'Wybierz role', text 
  * People join with a button; winners are drawn and announced automatically, also after a restart.
  */
 export const giveaway = ({ command = 'giveaway', store = new Store('data/giveaway.json') } = {}) => declare(bot => {
+    if (discordOnly(bot, 'giveaway()')) return;
     const view = (id, data) => {
         const ended = data.done;
         const info = ended
@@ -356,6 +374,7 @@ export const giveaway = ({ command = 'giveaway', store = new Store('data/giveawa
  * { captcha: true } asks a simple sum first.
  */
 export const verify = (roleId, { command = 'weryfikacja', title = 'Weryfikacja', text = 'Kliknij przycisk, aby uzyskać dostęp do serwera.', label = 'Zweryfikuj się', captcha = false } = {}) => declare(bot => {
+    if (discordOnly(bot, 'verify()')) return;
     if (!/^\d{16,20}$/.test(String(roleId))) throw new TypeError(`verify(): "${roleId}" is not a role ID.`);
     const id = `verify-${command}`;
     const pending = new Map(); // user -> expected answer

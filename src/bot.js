@@ -53,6 +53,7 @@ export class Bot {
     gateways = [];
     #listeners = new Map();
     #cooldowns = new Map();
+    platform = 'discord';
     #footerDefault = true;
     #temporary = new Set();
     #timers = [];
@@ -139,7 +140,7 @@ export class Bot {
         return { footerImage: this.footerImage, footerDefault: this.#footerDefault, emojis: this.emojis };
     }
 
-    #remember(id, handler) {
+    remember(id, handler) {
         this.components.set(id, handler);
         this.#temporary.add(id);
         // Keep memory bounded: the oldest per-request handlers are dropped.
@@ -162,7 +163,7 @@ export class Bot {
             const handler = ctx => this.#answer(ctx, answer, { ephemeral: true });
             if (dynamic && typeof answer !== 'string' && answer.key === undefined) {
                 id = view.isolate(original);
-                this.#remember(id, handler);
+                this.remember(id, handler);
             } else if (!this.components.has(id)) {
                 this.components.set(id, handler);
             }
@@ -176,13 +177,13 @@ export class Bot {
     async #answer(ctx, answer, options = {}) {
         let result = answer;
         while (typeof result === 'function') result = await result(ctx);
-        if (result instanceof Form) return this.#openForm(ctx, result);
-        if (result instanceof Activity) return this.#launch(ctx);
-        if (result instanceof Poll) return ctx.reply(result.body(this.emojis), options);
+        if (result instanceof Form) return this.openForm(ctx, result);
+        if (result instanceof Activity) return this.launch(ctx);
+        if (result instanceof Poll) return ctx.reply(result, options);
         if (typeof result === 'string' || result instanceof Panel) await ctx.reply(this.adopt(result, true), options);
     }
 
-    async #launch(ctx) {
+    async launch(ctx) {
         try {
             await ctx.launchActivity();
         } catch (error) {
@@ -237,20 +238,26 @@ export class Bot {
         }
     }
 
-    async #openForm(ctx, form) {
-        const fixed = typeof form.answer === 'string';
-        const id = fixed ? `form-${createHash('sha256').update(form.signature()).digest('hex').slice(0, 16)}`
-            : `form-${randomBytes(8).toString('hex')}`;
-        const submit = async submitted => {
+    /** The handler that runs when a form is sent: fills {Field} placeholders and answers. */
+    formSubmit(form) {
+        return async submitted => {
             submitted.form = form.read(submitted.fields);
             for (const [label, value] of Object.entries(submitted.form)) submitted.placeholders[label] = formText(value);
             if (form.answer === undefined) return submitted.deferUpdate();
             return this.#answer(submitted, form.answer, { ephemeral: true });
         };
+    }
+
+    /** Shows a form. Discord opens a pop-up; other platforms override this. */
+    async openForm(ctx, form) {
+        const fixed = typeof form.answer === 'string';
+        const id = fixed ? `form-${createHash('sha256').update(form.signature()).digest('hex').slice(0, 16)}`
+            : `form-${randomBytes(8).toString('hex')}`;
+        const submit = this.formSubmit(form);
         if (fixed) {
             if (!this.components.has(id)) this.components.set(id, submit);
         } else {
-            this.#remember(id, submit);
+            this.remember(id, submit);
         }
         await ctx.showModal(form.build(id));
     }
@@ -646,21 +653,43 @@ export class Bot {
         if (data.type === 2) {
             const kind = { 2: 'user', 3: 'message' }[data.data.type];
             const command = this.commands.get(kind ? `${kind}:${data.data.name}` : context.command);
-            if (command) await this.#run(context, command);
+            if (command) await this.runCommand(context, command);
             return;
         }
         if (data.type === 4) return this.#autocomplete(context);
         if (data.type !== 3 && data.type !== 5) return;
-        const parts = data.data.custom_id.split(':');
+        await this.runComponent(context, data.data.custom_id);
+    }
+
+    /** Finds the handler for a button, menu or form id and runs it. "ticket:close:42" -> "ticket:close". */
+    async runComponent(context, customId) {
+        const parts = String(customId).split(':');
         for (let i = parts.length; i > 0; i--) {
             const handler = this.components.get(parts.slice(0, i).join(':'));
             if (!handler) continue;
             context.params = parts.slice(i);
-            await this.#safely(context, () => handler(context));
-            return;
+            await this.safely(context, () => handler(context));
+            return true;
         }
-        this.logger.warn(`No handler for component ${data.data.custom_id} (it may be from before a restart).`);
+        this.logger.warn(`No handler for component ${customId} (it may be from before a restart).`);
         await context.reply('Ten przycisk już nie działa. Użyj komendy ponownie.', { ephemeral: true }).catch(() => {});
+        return false;
+    }
+
+    /** Finds a command from typed words ("ticket otworz reszta") and returns [command, remaining words]. */
+    findCommand(words) {
+        for (let size = Math.min(3, words.length); size > 0; size--) {
+            const command = this.commands.get(words.slice(0, size).join(' ').toLowerCase());
+            if (command) return [command, words.slice(size)];
+        }
+        return [];
+    }
+
+    /** May this person use a command with admin or permissions? Other platforms override this. */
+    async allowed(context, command) {
+        const has = BigInt(context.member?.permissions ?? 0);
+        const needed = command.admin ? ADMINISTRATOR : BigInt(command.permissions);
+        return Boolean(has & ADMINISTRATOR) || (has & needed) === needed;
     }
 
     async #autocomplete(ctx) {
@@ -683,26 +712,22 @@ export class Bot {
         if (!this.prefix || message.author?.bot || !message.content?.startsWith(this.prefix)) return;
         const words = message.content.slice(this.prefix.length).trim().split(/\s+/);
         // "!ticket otworz" finds the subcommand "ticket otworz".
-        for (let size = Math.min(3, words.length); size > 0; size--) {
-            const command = this.commands.get(words.slice(0, size).join(' ').toLowerCase());
-            if (command) return this.#run(new MessageContext(this, message, words.slice(size)), command);
-        }
+        const [command, rest] = this.findCommand(words);
+        if (command) return this.runCommand(new MessageContext(this, message, rest), command);
     }
 
-    async #run(context, command) {
+    async runCommand(context, command) {
         const key = `${command.name}:${context.user.id}`;
         const now = Date.now();
         const until = this.#cooldowns.get(key) ?? 0;
-        await this.#safely(context, async () => {
+        await this.safely(context, async () => {
             if (until > now) throw new UsageError(`Poczekaj ${Math.ceil((until - now) / 1000)} s.`);
             if (command.admin || command.permissions) {
-                // A prefix message carries no permissions, so these commands stay slash-only.
-                if (context instanceof MessageContext) throw new UsageError(`Użyj /${command.name}.`);
-                const has = BigInt(context.member?.permissions ?? 0);
-                const needed = command.admin ? ADMINISTRATOR : BigInt(command.permissions);
-                if (!(has & ADMINISTRATOR) && (has & needed) !== needed) throw new UsageError('Nie masz uprawnień do tej komendy.');
+                // A Discord prefix message carries no permissions, so these commands stay slash-only there.
+                if (context.permissionless) throw new UsageError(`Użyj /${command.name}.`);
+                if (!(await this.allowed(context, command))) throw new UsageError('Nie masz uprawnień do tej komendy.');
             }
-            if (context instanceof MessageContext) context.options = parseArgs(command.options, context.args);
+            if (context.args) context.options = parseArgs(command.options, context.args);
             // Option values are placeholders too: {gra}, {osoba}.
             for (const [name, value] of Object.entries(context.options)) context.placeholders[name] ??= String(value);
             if (command.cooldown) {
@@ -713,7 +738,7 @@ export class Bot {
         });
     }
 
-    async #safely(context, action) {
+    async safely(context, action) {
         try {
             await action();
         } catch (error) {

@@ -29,6 +29,19 @@ command('panel', panel()
     '.env': `DISCORD_TOKEN=
 # Opcjonalnie: ID serwera, wtedy komendy pojawiają się od razu
 GUILD_ID=
+
+# Telegram: token od @BotFather (gdy "telegram": true w setting/platform.json)
+TELEGRAM_TOKEN=
+
+# Slack: Bot Token (xoxb-...) i App-Level Token (xapp-...) (gdy "slack": true)
+SLACK_BOT_TOKEN=
+SLACK_APP_TOKEN=
+`,
+    'setting/platform.json': `{
+  "discord": true,
+  "telegram": false,
+  "slack": false
+}
 `,
     '.gitignore': `node_modules/
 .env
@@ -46,6 +59,7 @@ data/
 
 mkdirSync(join(target, 'src'), { recursive: true });
 mkdirSync(join(target, 'assets'), { recursive: true });
+mkdirSync(join(target, 'setting'), { recursive: true });
 
 for (const [name, content] of Object.entries(files)) {
     const path = join(target, name);

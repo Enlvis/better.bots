@@ -1,25 +1,26 @@
-# better.bots — dokumentacja (0.3 beta)
+# better.bots — dokumentacja (0.5 beta)
 
-Biblioteka do botów Discord w JavaScript z pełnym Components V2. Napisana bezpośrednio na API Discorda, bez discord.js.
+Biblioteka do botów w JavaScript: jeden kod działa na Discordzie, Telegramie i Slacku. Na Discordzie z pełnym Components V2, bez discord.js.
 
 ## Spis treści
 
 1. [Start](#start)
-2. [Komendy](#komendy)
-3. [Odpowiedzi](#odpowiedzi)
-4. [Panele](#panele)
-5. [Przyciski i menu](#przyciski-i-menu)
-6. [Formularze](#formularze)
-7. [Pola automatyczne i emoji](#pola-automatyczne-i-emoji)
-8. [Wiadomości](#wiadomości)
-9. [Zdarzenia](#zdarzenia)
-10. [Aktywności (strony w Discordzie)](#aktywności-strony-w-discordzie)
-11. [Ustawienia globalne, status i footer](#ustawienia-globalne-status-i-footer)
-12. [Gotowe systemy](#gotowe-systemy)
-13. [Tickety](#tickety)
-14. [Baza danych i grafiki](#baza-danych-i-grafiki)
-15. [Zaawansowane](#zaawansowane)
-16. [Problemy i ograniczenia](#problemy-i-ograniczenia)
+2. [Platformy (Discord, Telegram, Slack)](#platformy-discord-telegram-slack)
+3. [Komendy](#komendy)
+4. [Odpowiedzi](#odpowiedzi)
+5. [Panele](#panele)
+6. [Przyciski i menu](#przyciski-i-menu)
+7. [Formularze](#formularze)
+8. [Pola automatyczne i emoji](#pola-automatyczne-i-emoji)
+9. [Wiadomości](#wiadomości)
+10. [Zdarzenia](#zdarzenia)
+11. [Aktywności (strony w Discordzie)](#aktywności-strony-w-discordzie)
+12. [Ustawienia globalne, status i footer](#ustawienia-globalne-status-i-footer)
+13. [Gotowe systemy](#gotowe-systemy)
+14. [Tickety](#tickety)
+15. [Baza danych i grafiki](#baza-danych-i-grafiki)
+16. [Zaawansowane](#zaawansowane)
+17. [Problemy i ograniczenia](#problemy-i-ograniczenia)
 
 ## Start
 
@@ -42,6 +43,74 @@ start();
 ```
 
 Do istniejącego projektu (z `"type": "module"` w `package.json`): `npm install @enlvis/better.bots`.
+
+## Platformy (Discord, Telegram, Slack)
+
+Ten sam kod bota działa na kilku platformach naraz. Które z nich startują, wybierasz w pliku `setting/platform.json` (tworzy go `npx @enlvis/better.bots`):
+
+```json
+{
+  "discord": true,
+  "telegram": true,
+  "slack": false
+}
+```
+
+Działa też zapis `{ "platforms": ["discord", "slack"] }` albo `{ "platforms": "all" }`. Bez pliku startuje tylko Discord. Tokeny wpisujesz w `.env`:
+
+| Platforma | Zmienne w `.env` | Skąd je wziąć |
+| --- | --- | --- |
+| Discord | `DISCORD_TOKEN` (opcjonalnie `GUILD_ID`) | Developer Portal, zakładka Bot |
+| Telegram | `TELEGRAM_TOKEN` | Napisz do @BotFather na Telegramie: `/newbot` |
+| Slack | `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN` | Aplikacja Slack (instrukcja niżej) |
+
+Jeśli jedna platforma nie wystartuje (np. zły token), pozostałe działają dalej.
+
+**Telegram:** żeby bot widział zwykłe wiadomości w grupach (dla `when`), napisz do @BotFather `/setprivacy` i wybierz **Disable** albo daj botowi admina w grupie. Komendy z listy pojawiają się same.
+
+**Slack:** przy pierwszym uruchomieniu bez tokenów bot zapisze plik `setting/slack-manifest.json` z gotową konfiguracją i komendami. Potem:
+
+1. [api.slack.com/apps](https://api.slack.com/apps) → **Create New App** → **From a manifest** → wybierz przestrzeń roboczą → wklej zawartość pliku.
+2. **Install to Workspace**, a potem skopiuj **Bot User OAuth Token** (`xoxb-...`) do `SLACK_BOT_TOKEN`.
+3. **Basic Information** → **App-Level Tokens** → utwórz token z uprawnieniem `connections:write` i skopiuj go (`xapp-...`) do `SLACK_APP_TOKEN`.
+4. Zaproś bota na kanały: `/invite @nazwa-bota`.
+
+Slack nie pozwala botowi samemu dodawać komend. Gdy je zmienisz, bot zaktualizuje plik manifestu i napisze w logach, że trzeba go wkleić w **App Manifest** i ponownie zainstalować aplikację.
+
+### Co działa gdzie
+
+| Funkcja | Discord | Telegram | Slack |
+| --- | --- | --- | --- |
+| Komendy `command()`, pola `{name}`, cooldown | ✅ | ✅ | ✅ |
+| Subkomendy (`'punkty dodaj'`) | ✅ | ✅ wpisywane po spacji | ✅ wpisywane po spacji |
+| Opcje komend | ✅ pola do wyboru | ⚠️ wpisywane jako tekst | ⚠️ wpisywane jako tekst |
+| Autouzupełnianie opcji | ✅ | ❌ | ❌ |
+| Komendy pod prawym przyciskiem | ✅ | ❌ | ❌ |
+| Rejestracja komend | ✅ sama | ✅ sama | ⚠️ przez plik manifestu |
+| Komendy tylko dla adminów | ✅ uprawnienia serwera | ✅ admini grupy | ✅ admini przestrzeni |
+| Tekst, nagłówki, listy | ✅ | ✅ | ✅ |
+| Obrazy, galerie, pliki | ✅ | ✅ | ✅ |
+| Miniatura obok tekstu (`section`) | ✅ | ⚠️ jako zdjęcie | ✅ |
+| Rozwijane bloki (`collapse`) | ✅ | ✅ zwijany cytat | ⚠️ zawsze rozwinięte |
+| Kolor panelu | ✅ | ❌ | ✅ pasek z boku |
+| Przyciski i linki | ✅ | ✅ | ✅ |
+| Menu z odpowiedziami (`menu`) | ✅ | ⚠️ jako przyciski | ✅ |
+| Wybór osób i kanałów (`pick`) | ✅ | ❌ | ✅ (bez ról) |
+| Menu „⋯” (`more`) | ✅ | ⚠️ jako przyciski | ✅ do 5 pozycji |
+| Przycisk premium | ✅ | ❌ | ❌ |
+| Formularze (`form`) | ✅ okienko | ⚠️ pytania po kolei w czacie | ✅ okienko |
+| Odpowiedzi widoczne tylko dla użytkownika | ✅ | ⚠️ wyskakujące okienko do 200 znaków | ✅ |
+| Emoji `:nazwa:` | ✅ emoji aplikacji | ❌ | ✅ emoji Slacka |
+| Ankiety (`poll`) | ✅ | ✅ | ⚠️ z przycisków, głosy w pamięci |
+| `welcome`, `goodbye`, `when` | ✅ | ✅ | ✅ |
+| Wysyłanie, edycja, usuwanie, DM, reakcje | ✅ | ✅ (DM po `/start`) | ✅ |
+| Status bota | ✅ | ❌ | ❌ |
+| Aktywności (strony) | ✅ | ❌ | ❌ |
+| Tickety, moderacja, poziomy, role, giveaway, weryfikacja, punkty | ✅ | ❌ | ❌ |
+
+✅ działa, ⚠️ działa inaczej, ❌ niedostępne (bot pomija to na tej platformie i pisze o tym w logach).
+
+`welcome` i `goodbye` z jednym ID kanału wysyłają na Discordzie na ten kanał, a na innych platformach tam, gdzie ktoś dołączył. Możesz podać kanał dla każdej platformy: `welcome({ discord: 'ID', telegram: '-100...', slack: 'C123' }, 'Witaj {name}!')`.
 
 ## Komendy
 
@@ -500,4 +569,4 @@ await bot.start();
 | „Ta aktywność nie jest jeszcze włączona” | Włącz Activities i ustaw URL Mapping w Developer Portal |
 | „Ten przycisk już nie działa” | Panel był tworzony dla jednej osoby przed restartem; użyj komendy ponownie |
 
-Biblioteka jest w wersji beta i przeszła testy offline. Przed użyciem sprawdź bota na serwerze testowym. **Brakuje obsługi kanałów głosowych** (muzyka, nagrywanie), bo wymaga osobnego połączenia głosowego z szyfrowaniem i kodekiem Opus. Ankiety nie mogą być panelami Components V2, bo Discord na to nie pozwala.
+Biblioteka jest w wersji beta i przeszła testy offline (Telegram i Slack na udawanym API). Przed użyciem sprawdź bota na serwerze testowym. **Brakuje obsługi kanałów głosowych** (muzyka, nagrywanie), bo wymaga osobnego połączenia głosowego z szyfrowaniem i kodekiem Opus. Ankiety nie mogą być panelami Components V2, bo Discord na to nie pozwala.

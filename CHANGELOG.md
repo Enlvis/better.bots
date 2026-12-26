@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0-beta.0
+
+- Telegram and Slack: the same commands, panels, buttons, menus, forms, polls, `welcome`, `goodbye` and `when` work there.
+  Telegram uses long polling (forms are asked step by step); Slack uses Socket Mode (real pop-up forms, ephemeral replies).
+- `setting/platform.json` chooses one, two or all platforms; `start()` reads it and the tokens from `.env`.
+- Slack: the app manifest with all commands is written to `setting/slack-manifest.json`, also before the tokens exist.
+- Discord-only systems (tickets, moderation, levels, roles, giveaway, verify, points, activities) are skipped elsewhere.
+- `start()` without a token returns `{ discord, telegram, slack }`; `start(token)` still returns one Discord bot.
+
 ## 0.4.0-beta.0
 
 - Ready systems: `moderation()` (/ban, /kick, /timeout, /clear with logs), `levels()` (XP, cards, role rewards, ranking),

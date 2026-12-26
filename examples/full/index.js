@@ -1,5 +1,6 @@
 // Pełny bot better.bots, bez ani jednej funkcji.
-// .env: DISCORD_TOKEN=...  GUILD_ID=...
+// .env: DISCORD_TOKEN=...  GUILD_ID=...  (TELEGRAM_TOKEN, SLACK_BOT_TOKEN, SLACK_APP_TOKEN for other platforms)
+// setting/platform.json chooses the platforms, e.g. { "discord": true, "telegram": true, "slack": false }
 import {
     activity, command, form, giveaway, global, goodbye, levels, messageCommand, moderation, panel,
     points, poll, roles, start, tickets, userCommand, verify, welcome, when,

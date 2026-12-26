@@ -20,7 +20,10 @@ const TEXTS = {
 };
 
 /** tickets() adds the admin command /ticket, which posts the ticket panel in the current channel. */
-export const tickets = options => declare(bot => setupTickets(bot, options));
+export const tickets = options => declare(bot => {
+    if (bot.platform !== 'discord') return bot.logger.info(`[${bot.platform}] tickets() works only on Discord, skipped.`);
+    return setupTickets(bot, options);
+});
 
 export function setupTickets(bot, options = {}) {
     const {

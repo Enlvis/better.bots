@@ -51,7 +51,7 @@ export class REST {
             if (pause > 0) await this.wait(pause);
             this.#until.delete(key);
 
-            const headers = { Authorization: `Bot ${this.#token}`, 'User-Agent': 'DiscordBot (better.bots, 0.4)' };
+            const headers = { Authorization: `Bot ${this.#token}`, 'User-Agent': 'DiscordBot (better.bots, 0.5)' };
             let payload;
             if (files.length) {
                 payload = new FormData();
