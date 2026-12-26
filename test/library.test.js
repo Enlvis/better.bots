@@ -181,9 +181,9 @@ test('prefix turns on Message Content Intent once and keeps other flags', async 
 
 test('menu answers by choice and per-user handlers are never shared', async () => {
     const { bot, calls } = fakeBot({ footer: false });
-    bot.command('menu', panel().menu({ A: 'first', B: ctx => `id ${ctx.user.id}` }));
+    bot.command('menu', panel().menu({ '\u{1F4B0} A': 'first', '<:b:123456789012345678> B': ctx => `id ${ctx.user.id}` }));
     bot.command('my', ctx => panel().button('Show', () => `data of ${ctx.user.id}`));
-    bot.command('shop', ctx => panel().menu({ Mine: () => `menu of ${ctx.user.id}` }));
+    bot.command('shop', ctx => panel().menu({ '\u{1F464} Mine': () => `menu of ${ctx.user.id}` }));
     const last = () => calls.at(-1).body.data.components[0];
     const idOf = () => last().components[0].components[0].custom_id;
     const open = async (name, user) => {
@@ -203,4 +203,10 @@ test('menu answers by choice and per-user handlers are never shared', async () =
         assert.match(await use(second, ['0']), / of 2$/);
         assert.match(await use(first, ['0']), / of 1$/);
     }
+});
+
+test('select options require an emoji and get the × prefix', () => {
+    const [option] = panel().menu({ '\u{1F4B0} Cennik': 'x' }).build().components[0].components[0].components[0].options;
+    assert.deepEqual([option.label, option.emoji.name], ['× Cennik', '\u{1F4B0}']);
+    assert.throws(() => panel().menu({ Cennik: 'x' }), /needs an emoji/);
 });

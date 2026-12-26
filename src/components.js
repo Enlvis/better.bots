@@ -22,13 +22,39 @@ export function button(label, { id, url, style = 'primary', disabled = false } =
     return { type: 2, style: STYLES[style], label, custom_id: id, disabled };
 }
 
+/** Splits "<:name:id> Label" or "(unicode emoji) Label" into the emoji and the label. */
+function splitEmoji(text) {
+    const value = String(text).trim();
+    const custom = value.match(/^<(a?):(\w{2,32}):(\d{16,20})>/);
+    if (custom) {
+        return { emoji: { id: custom[3], name: custom[2], animated: custom[1] === 'a' }, rest: value.slice(custom[0].length).trim() };
+    }
+    const [first] = new Intl.Segmenter().segment(value);
+    if (first && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(first.segment)) {
+        return { emoji: { name: first.segment }, rest: value.slice(first.segment.length).trim() };
+    }
+    return { emoji: null, rest: value };
+}
+
+/** Every option needs an emoji and is shown as "emoji × label". */
+function selectOption(option) {
+    const given = typeof option === 'string' ? { label: option } : option;
+    const parsed = splitEmoji(given.label);
+    const emoji = typeof given.emoji === 'string' ? splitEmoji(given.emoji).emoji : given.emoji ?? parsed.emoji;
+    need(emoji, `Select option "${given.label}" needs an emoji.`);
+    need(parsed.rest, `Select option "${given.label}" needs a text next to the emoji.`);
+    const label = `× ${parsed.rest}`;
+    need(label.length <= 100, 'A select label can have up to 98 characters.');
+    return { ...given, label, value: given.value ?? parsed.rest, emoji };
+}
+
 export function select(id, { type = 'string', options, placeholder, min = 1, max = 1 } = {}) {
     need(isId(id), 'A select needs an id of 1-100 characters.');
     need(SELECTS[type], `Unknown select type: ${type}`);
     const menu = { type: SELECTS[type], custom_id: id, placeholder, min_values: min, max_values: max };
     if (type === 'string') {
         need(Array.isArray(options) && options.length >= 1 && options.length <= 25, 'A string select needs 1-25 options.');
-        menu.options = options.map(o => (typeof o === 'string' ? { label: o, value: o } : o));
+        menu.options = options.map(selectOption);
     }
     return menu;
 }
@@ -103,12 +129,11 @@ export class Panel {
         return this.#add({ type: 1, components: [created] });
     }
 
-    /** A select menu with answers: .menu({ Prices: '10 zl', Me: ctx => ctx.user.username }). */
+    /** A select menu with answers: .menu({ '<:price:ID> Prices': '10 zl' }). Each key starts with an emoji. */
     menu(choices) {
         const entries = Object.entries(choices ?? {});
         need(entries.length >= 1 && entries.length <= 25, 'A menu needs 1-25 choices.');
         for (const [label, answer] of entries) {
-            need(label.length <= 100, 'A menu label can have up to 100 characters.');
             need(['string', 'function'].includes(typeof answer) || answer instanceof Panel,
                 'A menu choice needs an answer: a text, a panel or a function.');
         }

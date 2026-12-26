@@ -3,6 +3,7 @@
 ## 0.2.0-beta.2
 
 - Added `panel().menu()`.
+- Breaking: string select options require an emoji and are shown as `× label`.
 - Fixed: function buttons in per-user panels could use another user's data.
 
 ## 0.2.0-beta.1

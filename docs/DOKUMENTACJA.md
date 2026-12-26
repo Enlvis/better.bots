@@ -146,10 +146,12 @@ Menu wyboru (do 25 pozycji):
 command('menu', panel()
     .title('Sklep')
     .menu({
-        'Cennik': 'Logo: 50 zł',
-        'Moje ID': ctx => ctx.user.id,
+        '<:cennik:123456789012345678> Cennik': 'Logo: 50 zł',
+        '<:osoba:123456789012345679> Moje ID': ctx => ctx.user.id,
     }));
 ```
+
+Każda pozycja musi zaczynać się od emoji (własnego z serwera `<:nazwa:id>` albo zwykłego), inaczej bot zgłosi błąd przy starcie. Na liście wygląda to jak `emoji × nazwa`. To samo dotyczy `select` typu `string`.
 
 Z własnym id, gdy potrzebujesz logiki:
 
