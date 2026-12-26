@@ -1,0 +1,57 @@
+name: Publish
+
+# Runs when you publish a GitHub release, or by hand: Actions > Publish > Run workflow.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::warning::Add the NPM_TOKEN secret (Settings > Secrets and variables > Actions) to publish to npm."
+          elif npm view "@enlvis/better.bots@$VERSION" version >/dev/null 2>&1; then
+            echo "Version $VERSION is already on npm, skipping."
+          else
+            npm publish --provenance --access public --tag latest
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@enlvis'
+
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "@enlvis/better.bots@$VERSION" version --registry=https://npm.pkg.github.com >/dev/null 2>&1; then
+            echo "Version $VERSION is already in GitHub Packages, skipping."
+          else
+            npm publish --registry=https://npm.pkg.github.com --tag latest
+          fi

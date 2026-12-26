@@ -1,5 +1,8 @@
 # better.bots
 
+[![npm](https://img.shields.io/npm/v/@enlvis/better.bots)](https://www.npmjs.com/package/@enlvis/better.bots)
+[![Check](https://github.com/Enlvis/better.bots/actions/workflows/ci.yml/badge.svg)](https://github.com/Enlvis/better.bots/actions/workflows/ci.yml)
+
 A simple Discord bot library for JavaScript with full **Components V2**, written directly on the Discord API (no discord.js).
 
 **Beta** (`0.3.0-beta.0`). Full documentation in Polish: [docs/DOKUMENTACJA.md](docs/DOKUMENTACJA.md).
