@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-beta.1
+
+- Fixed `npx` on Windows: the command is now `better-bots`.
+
 ## 0.2-beta
 
 - Breaking: discord.js removed; own gateway and REST client.
