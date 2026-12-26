@@ -33,7 +33,7 @@ start();
 - **Forms:** text, selects, file upload, radio groups, checkboxes, color picker; values become `{Field}` placeholders.
 - **Messages:** send, edit, delete, DM, reactions, polls, webhooks, silent component acknowledgement.
 - **Bot:** status, automatic sharding, cache, friendly events (`on('join', ...)`), automatic intents, application emojis as `:name:`.
-- **Activities:** `activity('./page')` serves your web page inside Discord with sign-in; a button or command opens it.
+- **Activities:** `activity('./page', { tunnel: true })` serves your web page inside Discord, can make it public and tells you what to set in the Developer Portal.
 - **Extras:** ticket system, JSON store, SVG graphics, auto-generated footer image.
 
 Not supported yet: voice.

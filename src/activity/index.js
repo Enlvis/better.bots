@@ -1,5 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { declare } from '../registry.js';
@@ -16,11 +17,15 @@ const CLIENT = `import { DiscordSDK } from './sdk.js';
 
 const base = location.hostname.endsWith('discordsays.com') ? '/.proxy' : '';
 
-/** Connects the page to Discord and signs the user in. Returns { sdk, user, guildId, channelId }. */
+/**
+ * Connects the page to Discord. Returns { sdk, user, guildId, channelId }.
+ * user is filled when DISCORD_CLIENT_SECRET is set on the bot; otherwise it is null.
+ */
 export async function discord({ scope = ['identify'] } = {}) {
-    const { clientId } = await (await fetch(base + '/api/config')).json();
+    const { clientId, login } = await (await fetch(base + '/api/config')).json();
     const sdk = new DiscordSDK(clientId);
     await sdk.ready();
+    if (!login) return { sdk, user: null, guildId: sdk.guildId, channelId: sdk.channelId };
     const { code } = await sdk.commands.authorize({ client_id: clientId, response_type: 'code', state: '', prompt: 'none', scope });
     const response = await fetch(base + '/api/token', {
         method: 'POST',
@@ -36,9 +41,10 @@ export async function discord({ scope = ['identify'] } = {}) {
 
 /** activity('./strona') serves that folder as an Activity; activity() only opens one hosted elsewhere. */
 export class Activity {
-    constructor(folder, { port = 3000 } = {}) {
+    constructor(folder, { port = 3000, tunnel = false } = {}) {
         this.folder = folder ? resolve(folder) : undefined;
         this.port = port;
+        this.tunnel = tunnel;
         if (this.folder) declare(bot => bot.useActivity(this));
     }
 
@@ -59,7 +65,7 @@ export class Activity {
                 const path = decodeURIComponent(url.pathname.replace(/^\/\.proxy(?=\/)/, ''));
                 const { clientId, clientSecret } = getConfig();
 
-                if (path === '/api/config') return send(response, 200, JSON.stringify({ clientId }), TYPES['.json']);
+                if (path === '/api/config') return send(response, 200, JSON.stringify({ clientId, login: Boolean(clientSecret) }), TYPES['.json']);
                 if (path === '/api/token' && request.method === 'POST') {
                     if (!clientId || !clientSecret) return send(response, 503, 'Set DISCORD_CLIENT_SECRET in .env and start the bot.');
                     let raw = '';
@@ -104,9 +110,42 @@ export class Activity {
         return this.server;
     }
 
+    /**
+     * Starts a free Cloudflare quick tunnel (downloads cloudflared through npx on first use)
+     * and resolves with the public address, e.g. abc-def.trycloudflare.com.
+     */
+    openTunnel(logger) {
+        return new Promise(resolvePromise => {
+            const windows = process.platform === 'win32';
+            const child = spawn(windows ? 'npx.cmd' : 'npx', ['--yes', 'cloudflared', 'tunnel', '--url', `http://localhost:${this.port}`],
+                { stdio: ['ignore', 'pipe', 'pipe'], shell: windows });
+            this.tunnelProcess = child;
+            let done = false;
+            const finish = value => {
+                if (done) return;
+                done = true;
+                resolvePromise(value);
+            };
+            const read = chunk => {
+                const found = String(chunk).match(/https:\/\/([a-z0-9-]+\.trycloudflare\.com)/);
+                if (found) finish(found[1]);
+            };
+            child.stdout.on('data', read);
+            child.stderr.on('data', read);
+            child.on('error', error => {
+                logger?.warn(`Could not start the tunnel: ${error.message}`);
+                finish(null);
+            });
+            child.on('exit', () => finish(null));
+            setTimeout(() => finish(null), 60_000).unref();
+        });
+    }
+
     close() {
         this.server?.close();
         this.server = null;
+        this.tunnelProcess?.kill();
+        this.tunnelProcess = null;
     }
 }
 

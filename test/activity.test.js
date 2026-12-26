@@ -19,7 +19,7 @@ test('activity server serves the page, the SDK and blocks other folders', async 
     try {
         assert.equal(await (await fetch(`${base}/`)).text(), '<h1>Gra</h1>');
         assert.equal(await (await fetch(`${base}/.proxy/index.html`)).text(), '<h1>Gra</h1>');
-        assert.deepEqual(await (await fetch(`${base}/api/config`)).json(), { clientId: '123' });
+        assert.deepEqual(await (await fetch(`${base}/api/config`)).json(), { clientId: '123', login: false });
         assert.match(await (await fetch(`${base}/better.js`)).text(), /export async function discord/);
         assert.match(await (await fetch(`${base}/sdk.js`)).text(), /DiscordSDK/);
         assert.equal((await fetch(`${base}/..%2Fbb-secret.txt`)).status, 403);
@@ -47,4 +47,26 @@ test('a button opens the activity and bulk updates keep the Entry Point command'
     const id = calls[1].body.data.components[0].components[0].components[0].custom_id;
     await bot.dispatch('INTERACTION_CREATE', { id: '1', token: 'x', application_id: '2', type: 3, user: { id: '3' }, data: { custom_id: id, component_type: 2 } });
     assert.equal(calls[2].body.type, 12);
+});
+
+test('the bot explains what is missing in the Developer Portal', async () => {
+    const logs = [];
+    const rest = {
+        get: async path => (path.endsWith('/commands') ? [] : path === '/gateway/bot' ? { shards: 1 } : { id: '42', redirect_uris: [] }),
+        post: async () => ({}), put: async () => ({}), patch: async () => ({}),
+    };
+    class Socket extends EventTarget { readyState = 0; close() {} send() {} }
+    const bot = new Bot({ token: 't', rest, footer: false, WebSocket: Socket, logger: { info: m => logs.push(m), warn: m => logs.push(m), error() {} } });
+    const page = activity(undefined);
+    page.folder = mkdtempSync(join(tmpdir(), 'bb-act-'));
+    page.port = 0;
+    bot.useActivity(page);
+    await bot.start();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    bot.stop();
+    const text = logs.join('\n');
+    assert.match(text, /applications\/42\/embedded\/url-mappings/);
+    assert.match(text, /Enable Activities/);
+    assert.match(text, /DISCORD_CLIENT_SECRET/);
+    rmSync(page.folder, { recursive: true, force: true });
 });

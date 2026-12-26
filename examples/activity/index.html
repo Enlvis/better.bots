@@ -15,7 +15,7 @@
         import { discord } from '/better.js';
 
         const { user } = await discord();
-        document.getElementById('hello').textContent = `Cześć, ${user.global_name ?? user.username}!`;
+        document.getElementById('hello').textContent = user ? `Cześć, ${user.global_name ?? user.username}!` : 'Cześć!';
     </script>
 </body>
 </html>

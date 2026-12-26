@@ -321,18 +321,16 @@ Bot sam włącza potrzebne uprawnienia połączenia (intenty), także uprzywilej
 
 ## Aktywności (strony w Discordzie)
 
-Aktywność to Twoja strona internetowa otwierana w oknie Discorda, np. gra albo panel. Bot sam ją serwuje i loguje użytkownika.
+Aktywność to Twoja strona internetowa otwierana w oknie Discorda, np. gra albo panel. Bot sam ją serwuje, wystawia do internetu i pisze w logach, co jeszcze ustawić.
 
 ```js
 import { activity, command, panel, start } from '@enlvis/better.bots';
 
-const strona = activity('./strona');          // folder z index.html, serwer na porcie 3000
+const strona = activity('./strona', { tunnel: true });   // folder z index.html
 
 command('gra', panel()
     .title('Mini gra')
-    .button('Zagraj', strona));               // przycisk otwiera stronę
-
-command('graj', 'Otwiera grę', strona);       // albo od razu komenda
+    .button('Zagraj', strona));                           // przycisk otwiera stronę
 
 start();
 ```
@@ -344,20 +342,25 @@ Strona `strona/index.html` (gotowy przykład jest w `examples/activity`):
 <script type="module">
     import { discord } from '/better.js';
     const { user, sdk } = await discord();
-    document.getElementById('hello').textContent = `Cześć, ${user.username}!`;
+    document.getElementById('hello').textContent = user ? `Cześć, ${user.username}!` : 'Cześć!';
 </script>
 ```
 
-`discord()` łączy stronę z Discordem i zwraca zalogowanego użytkownika, `guildId`, `channelId` oraz `sdk` (Embedded App SDK do dalszych funkcji). Inne zakresy: `discord({ scope: ['identify', 'guilds'] })`.
+**Co robi bot sam:**
 
-Jednorazowa konfiguracja:
+- serwuje stronę (port 3000, zmienisz przez `{ port }`) i SDK Discorda,
+- z `tunnel: true` wystawia stronę pod darmowym adresem `https://...trycloudflare.com` (przy pierwszym użyciu `npx` pobiera narzędzie `cloudflared`),
+- zachowuje komendę startową aktywności przy rejestracji komend,
+- sprawdza ustawienia aplikacji i wypisuje w logach brakujące kroki z linkami.
 
-1. W Developer Portal, zakładka **OAuth2**: skopiuj **Client Secret** do `.env` jako `DISCORD_CLIENT_SECRET=...` i dodaj Redirect `https://127.0.0.1`.
-2. Strona musi być dostępna z internetu przez HTTPS. Do testów: `npx cloudflared tunnel --url http://localhost:3000` (dostaniesz adres `https://...trycloudflare.com`).
-3. Zakładka **Activities > URL Mappings**: ustaw `/` na ten adres (bez `https://`).
-4. Zakładka **Activities > Settings**: włącz **Enable Activities**.
+**Czego Discord nie pozwala ustawić tokenem** (tylko w Developer Portal, bot podaje linki):
 
-Discord tworzy wtedy komendę startową aktywności (w menu aplikacji), a bot ją zachowuje przy rejestracji komend. `activity()` bez folderu tylko otwiera aktywność, gdy stronę hostujesz gdzie indziej. Adres z `trycloudflare.com` zmienia się po każdym uruchomieniu, więc na stałe użyj własnej domeny.
+1. **URL Mappings:** ustaw `/` na adres strony z logów.
+2. **Enable Activities:** włącz.
+
+To wszystko, strona już działa. Opcjonalnie, żeby strona znała nazwę użytkownika (`user`), skopiuj **Client Secret** z zakładki OAuth2 do `.env` jako `DISCORD_CLIENT_SECRET` i dodaj tam Redirect `https://127.0.0.1`. Bez tego `user` jest `null`.
+
+Adres z `trycloudflare.com` zmienia się po każdym uruchomieniu bota, więc URL Mapping trzeba wtedy poprawić. Na stałe użyj własnej domeny (bez `tunnel`). `activity()` bez folderu tylko otwiera aktywność hostowaną gdzie indziej, a `discord()` zwraca też `guildId`, `channelId` i `sdk` (Embedded App SDK) do dalszych funkcji.
 
 ## Ustawienia globalne, status i footer
 

@@ -8,7 +8,8 @@
 - Components V2: thumbnails, galleries, files, collapsibles, big separators, spoilers, overflow menu (`more`),
   premium buttons, user/role/channel/mentionable menus (`pick`), link buttons from URLs.
 - Forms (`form()`): selects, file upload, radio, checkboxes, checkbox, color picker, text; values as placeholders.
-- Activities: `activity('./folder')` serves a page with Discord sign-in (bundled Embedded App SDK); buttons and commands open it.
+- Activities: `activity('./folder', { tunnel: true })` serves a page (bundled Embedded App SDK), can open a quick tunnel,
+  checks the Developer Portal setup and prints the missing steps; sign-in is optional (with DISCORD_CLIENT_SECRET).
   Bulk command updates keep the Activity Entry Point command.
 - Replies: `deferUpdate`, `deleteReply`, follow-up edits, autocomplete, `launchActivity`.
 - Messages: `bot.edit`, `delete`, `dm`, `react`, `poll`, `typing`, `webhook()`.

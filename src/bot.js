@@ -184,11 +184,43 @@ export class Bot {
         return this;
     }
 
-    #serve(activity) {
-        if (!process.env.DISCORD_CLIENT_SECRET) {
-            this.logger.warn('Set DISCORD_CLIENT_SECRET in .env (Developer Portal > OAuth2) so the Activity page can sign users in.');
-        }
+    async #serve(activity) {
         activity.serve(() => ({ clientId: this.applicationId, clientSecret: process.env.DISCORD_CLIENT_SECRET }), this.logger);
+        if (activity.tunnel) {
+            const host = await activity.openTunnel(this.logger);
+            if (host) {
+                activity.publicHost = host;
+                this.logger.info(`Activity is public at https://${host}`);
+            }
+        }
+        await this.#checkActivitySetup(activity);
+    }
+
+    /**
+     * Discord does not let a bot change these settings itself, so the bot checks them
+     * and prints exactly what is missing, with direct links.
+     */
+    async #checkActivitySetup(activity) {
+        try {
+            const app = await this.rest.get('/applications/@me');
+            this.applicationId ??= app.id;
+            const portal = `https://discord.com/developers/applications/${app.id}`;
+            const commands = await this.rest.get(`/applications/${app.id}/commands`).catch(() => []);
+            const enabled = Array.isArray(commands) && commands.some(command => command.type === 4);
+            const steps = [];
+            const target = activity.publicHost ?? 'your public address (HTTPS)';
+            steps.push(`URL Mappings: set "/" to ${target}  ->  ${portal}/embedded/url-mappings`);
+            if (!enabled) steps.push(`Turn on "Enable Activities"  ->  ${portal}/embedded/settings`);
+            if (process.env.DISCORD_CLIENT_SECRET && !app.redirect_uris?.length) {
+                steps.push(`Add the redirect https://127.0.0.1  ->  ${portal}/oauth2`);
+            }
+            if (!process.env.DISCORD_CLIENT_SECRET) {
+                steps.push(`Optional sign-in (user name on the page): copy Client Secret to .env as DISCORD_CLIENT_SECRET  ->  ${portal}/oauth2`);
+            }
+            this.logger.info(`Activity setup (Discord allows these only in the Developer Portal):\n  - ${steps.join('\n  - ')}`);
+        } catch (error) {
+            this.logger.warn(`Could not check the Activity setup: ${error.message}`);
+        }
     }
 
     async #openForm(ctx, form) {
