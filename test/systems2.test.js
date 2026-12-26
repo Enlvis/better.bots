@@ -64,7 +64,7 @@ test('levels give XP, level up, add the reward role and show a card', async () =
     assert.deepEqual(calls.map(c => `${c.method} ${c.path}`), ['PUT /guilds/5/members/9/roles/444', 'POST /channels/6/messages']);
     assert.equal(content(calls[1].body), 'GG <@9>! Masz teraz poziom **1**.');
     await bot.dispatch('INTERACTION_CREATE', slash({ name: 'poziom', options: [{ type: 1, name: 'ranking' }] }));
-    assert.match(calls.at(-1).body.data.components[0].components[1].content, /<@9> — poziom 1/);
+    assert.match(calls.at(-1).body.data.components[0].components[1].content, /<@9>: poziom 1/);
 });
 
 test('roles panel toggles roles and ignores foreign role ids', async () => {

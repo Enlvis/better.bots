@@ -49,7 +49,7 @@ test('points system: add, check, ranking and admin only for changes', async () =
     assert.equal(text(replies[0]), '<@9>: 40 punkty.');
     assert.match(text(replies[1]), /uprawnień/);
     assert.match(replies[2].body.data.components[0].components[2].content, /40 \/ 100/);
-    assert.match(replies[3].body.data.components[0].components[1].content, /1\.\*\* <@9> — 40/);
+    assert.match(replies[3].body.data.components[0].components[1].content, /1\.\*\* <@9>: 40/);
     rmSync(directory, { recursive: true, force: true });
 });
 

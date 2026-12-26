@@ -114,7 +114,7 @@ export const points = (name = 'punkty', { goal, store = new Store(`data/${name}.
             .sort((a, b) => b[1] - a[1])
             .slice(0, 10);
         if (!top.length) throw new UsageError(`Nikt nie ma jeszcze ${name}.`);
-        return panel().title('Ranking').text(top.map(([id, value], i) => `**${i + 1}.** <@${id}> — ${value}`).join('\n'));
+        return panel().title('Ranking').text(top.map(([id, value], i) => `**${i + 1}.** <@${id}>: ${value}`).join('\n'));
     });
 });
 
@@ -234,7 +234,7 @@ export const levels = ({
             .slice(0, 10);
         if (!top.length) throw new UsageError('Nikt nie ma jeszcze poziomu.');
         return panel().title('Ranking poziomów')
-            .text(top.map(([id, user], i) => `**${i + 1}.** <@${id}> — poziom ${user.level}`).join('\n'));
+            .text(top.map(([id, user], i) => `**${i + 1}.** <@${id}>: poziom ${user.level}`).join('\n'));
     });
 });
 

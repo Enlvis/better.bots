@@ -1,4 +1,4 @@
-# better.bots — dokumentacja (0.5 beta)
+# better.bots: dokumentacja (0.5 beta)
 
 Biblioteka do botów w JavaScript: jeden kod działa na Discordzie, Telegramie i Slacku. Na Discordzie z pełnym Components V2, bez discord.js.
 
@@ -155,7 +155,7 @@ command('daj', 'Daje punkty', ctx => `${ctx.options.osoba} dostaje ${ctx.options
 | `user` | użytkownik (`.id`, `.username`, `.member`); w tekście daje wzmiankę |
 | `role`, `channel` | rola lub kanał; w tekście daje wzmiankę |
 | `mentionable` | użytkownik albo rola |
-| `attachment` | plik (`.url`, `.filename`, `.size`) — tylko slash |
+| `attachment` | plik (`.url`, `.filename`, `.size`), tylko slash |
 
 - `min`/`max`: zakres liczby albo długość tekstu.
 - `choices`: lista (`['A', 'B']`) albo obiekt (`{ 'Mała': 'S', 'Duża': 'L' }`). Nie łączy się z `autocomplete`.
