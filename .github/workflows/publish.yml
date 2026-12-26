@@ -26,17 +26,18 @@ jobs:
       - run: npm run check
       - run: npm test
 
+      # Trusted Publishing (no token): npmjs.com > package > Settings > Trusted Publisher > GitHub Actions,
+      # workflow file publish.yml. An NPM_TOKEN secret is used instead when it is set.
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          npm install -g npm@latest
           VERSION=$(node -p "require('./package.json').version")
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::warning::Add the NPM_TOKEN secret (Settings > Secrets and variables > Actions) to publish to npm."
-          elif npm view "@enlvis/better.bots@$VERSION" version >/dev/null 2>&1; then
+          if npm view "@enlvis/better.bots@$VERSION" version >/dev/null 2>&1; then
             echo "Version $VERSION is already on npm, skipping."
-          else
-            npm publish --provenance --access public --tag latest
+          elif ! npm publish --provenance --access public --tag latest; then
+            echo "::warning::npm publish failed. Set up Trusted Publisher on npmjs.com (workflow: publish.yml) or add the NPM_TOKEN secret."
           fi
 
       - uses: actions/setup-node@v4
