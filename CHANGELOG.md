@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2-beta
+
+- Breaking: discord.js removed; own gateway and REST client.
+- Breaking: `createBanner`, `createFooter`, `createPanel` replaced by `banner`, `footer`, `panel()`.
+- Command loader, slash and prefix commands, cooldowns, component routing, modals.
+- Automatic `assets/footer.png`, attached to every panel.
+- Short form `bot.command(name, description, panel())`.
+- `bot.global().name().footer()` settings.
+- Standalone `command()`, `component()` and `global()`.
+- `start(env('DISCORD_TOKEN'))`.
+- Shortest form: `command(name, answer)`, `.button(label, answer)`, `start()`.
+- Placeholders `{name}`, `{userid}`, `{discordid}`.
+- Ticket system: `tickets()`.
+- `global().prefix()`; admin commands are refused over prefix.
+- Privileged intents are enabled automatically when needed.
+- `npx better.bots` project generator and `folder()`; package renamed to `better.bots`.
+- JSON store, error handling, SVG-based graphics and progress card.
+
 ## 0.1-beta
 
 First beta release (`package.json`: `0.1.0-beta.0`).

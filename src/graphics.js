@@ -1,135 +1,105 @@
-import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { Resvg } from '@resvg/resvg-js';
 
-function requireText(value, label, maxLength) {
-    if (typeof value !== 'string' || !value.trim() || value.length > maxLength) {
-        throw new TypeError(`${label} must contain 1–${maxLength} characters.`);
-    }
-    return value.replace(/\s+/gu, ' ').trim();
+const BACKGROUND = '#111827';
+const escape = value => String(value).replace(/[\u0000-\u001f]/g, ' ')
+    .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+
+function color(value) {
+    if (!/^#[\da-f]{6}$/i.test(value)) throw new TypeError('accent must be a hex color such as #8b5cf6.');
+    return value;
 }
 
-function requireColor(color) {
-    if (typeof color !== 'string' || !/^#[\da-f]{6}$/iu.test(color)) {
-        throw new TypeError('accentColor must be a hex color such as #8b5cf6.');
-    }
+/** Shrinks, then shortens text. Width is estimated from the character count. */
+function text(value, { x, y, width, size, weight = 400, fill = '#ffffff', anchor = 'start' }) {
+    if (typeof value !== 'string' || !value.trim()) throw new TypeError('Graphic text must be a non-empty string.');
+    let characters = Array.from(value.trim());
+    const ratio = 0.62;
+    const fitted = Math.max(Math.min(size, Math.floor(width / (characters.length * ratio))), Math.ceil(size / 2));
+    const limit = Math.floor(width / (fitted * ratio));
+    if (characters.length > limit) characters = [...characters.slice(0, limit - 1), '…'];
+    return `<text x="${x}" y="${y}" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="${fitted}" `
+        + `font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${escape(characters.join(''))}</text>`;
 }
 
-async function localImage(source) {
-    if (source === undefined) return undefined;
-    if (Buffer.isBuffer(source)) return loadImage(source);
-    if (typeof source !== 'string' || !source || /^[a-z][a-z\d+.-]*:\/\//iu.test(source)) {
-        throw new TypeError('image must be a local file path or a Buffer.');
-    }
-    return loadImage(await readFile(source));
+function embed(source) {
+    const data = Buffer.isBuffer(source) ? source : readFileSync(source);
+    const type = data[0] === 0x89 ? 'png' : data[0] === 0xff ? 'jpeg' : null;
+    if (!type) throw new TypeError('Artwork must be a PNG or JPEG file.');
+    return `data:image/${type};base64,${data.toString('base64')}`;
 }
 
-function cover(ctx, image, x, y, width, height) {
-    const scale = Math.max(width / image.width, height / image.height);
-    const drawnWidth = image.width * scale;
-    const drawnHeight = image.height * scale;
-    ctx.drawImage(image, x + (width - drawnWidth) / 2, y + (height - drawnHeight) / 2, drawnWidth, drawnHeight);
+/** Renders any SVG string to a PNG buffer (Discord does not preview SVG files). */
+export function renderSVG(svg) {
+    return new Resvg(svg, { font: { loadSystemFonts: true } }).render().asPng();
 }
 
-function text(ctx, value, x, y, maxWidth, size, weight = 600) {
-    let fontSize = size;
-    do {
-        ctx.font = `${weight} ${fontSize}px sans-serif`;
-        if (ctx.measureText(value).width <= maxWidth) break;
-        fontSize -= 1;
-    } while (fontSize > 12);
+const document = (width, height, body) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${body}</svg>`;
 
-    // Ellipsize exceptionally long strings instead of drawing outside the canvas.
-    if (ctx.measureText(value).width > maxWidth) {
-        const characters = Array.from(value);
-        while (characters.length && ctx.measureText(`${characters.join('')}…`).width > maxWidth) {
-            characters.pop();
-        }
-        value = `${characters.join('')}…`;
-    }
-    ctx.fillText(value, x, y);
+export function banner({ title, subtitle, image, accent = '#8b5cf6' } = {}) {
+    color(accent);
+    const width = image ? 620 : 880;
+    const art = image
+        ? `<image href="${embed(image)}" x="720" width="480" height="400" preserveAspectRatio="xMidYMid slice"/>`
+          + `<rect x="719" width="300" height="400" fill="url(#shade)"/>`
+        : [100, 160, 220].map(r => `<circle cx="1060" cy="200" r="${r}" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>`).join('');
+    return renderSVG(document(1200, 400,
+        `<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="${BACKGROUND}"/><stop offset="1" stop-color="${accent}"/></linearGradient>`
+        + `<linearGradient id="shade"><stop stop-color="${BACKGROUND}"/><stop offset="1" stop-color="${BACKGROUND}" stop-opacity="0"/></linearGradient></defs>`
+        + `<rect width="1200" height="400" fill="url(#bg)"/>${art}<rect x="64" y="86" width="56" height="6" fill="${accent}"/>`
+        + text(title, { x: 64, y: 205, width, size: 64, weight: 700 })
+        + (subtitle ? text(subtitle, { x: 64, y: 270, width, size: 28, fill: '#e5e7eb' }) : '')));
 }
 
-async function png(canvas, outputPath) {
-    const buffer = await canvas.encode('png');
-    if (outputPath !== undefined) {
-        if (typeof outputPath !== 'string' || !outputPath) {
-            throw new TypeError('outputPath must be a non-empty local file path.');
-        }
-        await mkdir(dirname(outputPath), { recursive: true });
-        await writeFile(outputPath, buffer);
+/** Transparent 1000x150 footer with a centered "{logo} × {name}". */
+export function footer({ label = 'better.bots', accent = '#8b5cf6', image } = {}) {
+    color(accent);
+    if (typeof label !== 'string' || !label.trim()) throw new TypeError('label must be a non-empty string.');
+    const logo = 80;
+    const gap = 26;
+    const style = 'font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-weight="700" fill="#ffffff" '
+        + 'stroke="#111827" stroke-width="5" stroke-linejoin="round" paint-order="stroke"';
+    const measure = (value, size) => new Resvg(document(4000, 200,
+        `<text x="0" y="120" font-size="${size}" ${style}>${escape(value)}</text>`),
+    { font: { loadSystemFonts: true } }).getBBox()?.width ?? 0;
+
+    const sign = measure('×', 48);
+    const room = 1000 - 40 - logo - sign - gap * 2;
+    let characters = Array.from(label.trim());
+    let size = 52;
+    let name = characters.join('');
+    let width = measure(name, size);
+    while (width > room && size > 30) width = measure(name, --size);
+    while (width > room && characters.length > 1) {
+        characters = characters.slice(0, -1);
+        name = `${characters.join('')}…`;
+        width = measure(name, size);
     }
-    return buffer;
+
+    const left = (1000 - (logo + gap + sign + gap + width)) / 2;
+    const center = left + logo / 2;
+    const mark = image
+        ? `<defs><clipPath id="logo"><circle cx="${center}" cy="75" r="40"/></clipPath></defs>`
+          + `<image href="${embed(image)}" x="${left}" y="35" width="80" height="80" preserveAspectRatio="xMidYMid slice" clip-path="url(#logo)"/>`
+        : `<circle cx="${center}" cy="75" r="40" fill="${accent}"/>`
+          + `<text x="${center}" y="89" font-size="40" text-anchor="middle" ${style}>${escape(characters[0].toUpperCase())}</text>`;
+    return renderSVG(document(1000, 150, mark
+        + `<text x="${left + logo + gap}" y="91" font-size="48" ${style}>×</text>`
+        + `<text x="${left + logo + gap * 2 + sign}" y="93" font-size="${size}" ${style}>${escape(name)}</text>`));
 }
 
-/** Generate a 1200×400 PNG; optionally crop a local image into its right side. */
-export async function createBanner({ title, subtitle = '', image, accentColor = '#8b5cf6', outputPath } = {}) {
-    title = requireText(title, 'title', 120);
-    if (typeof subtitle !== 'string' || subtitle.length > 200) {
-        throw new TypeError('subtitle must be a string of up to 200 characters.');
+/** Card with a progress bar, e.g. levels, goals or statistics. */
+export function progressCard({ title, value, max, accent = '#8b5cf6' } = {}) {
+    color(accent);
+    if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) {
+        throw new TypeError('progressCard needs numeric value and max > 0.');
     }
-    requireColor(accentColor);
-    const artwork = await localImage(image);
-    const canvas = createCanvas(1200, 400);
-    const ctx = canvas.getContext('2d');
-    const gradient = ctx.createLinearGradient(0, 0, 1200, 400);
-    gradient.addColorStop(0, '#111827');
-    gradient.addColorStop(1, accentColor);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 1200, 400);
-
-    if (artwork) {
-        cover(ctx, artwork, 720, 0, 480, 400);
-        const shade = ctx.createLinearGradient(680, 0, 1000, 0);
-        shade.addColorStop(0, '#111827');
-        shade.addColorStop(1, '#11182700');
-        ctx.fillStyle = shade;
-        ctx.fillRect(680, 0, 520, 400);
-    } else {
-        ctx.strokeStyle = '#ffffff22';
-        ctx.lineWidth = 2;
-        for (const radius of [100, 160, 220]) {
-            ctx.beginPath();
-            ctx.arc(1060, 200, radius, 0, Math.PI * 2);
-            ctx.stroke();
-        }
-    }
-
-    ctx.fillStyle = accentColor;
-    ctx.fillRect(64, 86, 56, 6);
-    ctx.fillStyle = '#ffffff';
-    text(ctx, title, 64, 205, artwork ? 620 : 880, 64, 800);
-    ctx.fillStyle = '#e5e7eb';
-    text(ctx, subtitle.replace(/\s+/gu, ' '), 64, 270, artwork ? 620 : 880, 28, 400);
-    return png(canvas, outputPath);
-}
-
-/** Generate a 1200×128 PNG footer with an optional circular image. */
-export async function createFooter({ text: label = 'Made with better.bots', image, accentColor = '#8b5cf6', outputPath } = {}) {
-    label = requireText(label, 'text', 200);
-    requireColor(accentColor);
-    const artwork = await localImage(image);
-    const canvas = createCanvas(1200, 128);
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(0, 0, 1200, 128);
-    ctx.fillStyle = accentColor;
-    ctx.fillRect(0, 0, 6, 128);
-    ctx.beginPath();
-    ctx.arc(76, 64, 36, 0, Math.PI * 2);
-    if (artwork) {
-        ctx.save();
-        ctx.clip();
-        cover(ctx, artwork, 40, 28, 72, 72);
-        ctx.restore();
-    } else {
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        text(ctx, 'B', 76, 77, 50, 36, 800);
-        ctx.textAlign = 'left';
-    }
-    ctx.fillStyle = '#e5e7eb';
-    text(ctx, label, 140, 76, 1000, 30, 500);
-    return png(canvas, outputPath);
+    const fill = Math.round(1072 * Math.min(1, Math.max(0, value / max)));
+    return renderSVG(document(1200, 240,
+        `<rect width="1200" height="240" rx="24" fill="${BACKGROUND}"/>`
+        + text(title, { x: 64, y: 98, width: 760, size: 46, weight: 700 })
+        + text(`${value} / ${max}`, { x: 1136, y: 98, width: 280, size: 34, fill: '#9ca3af', anchor: 'end' })
+        + `<rect x="64" y="142" width="1072" height="34" rx="17" fill="#374151"/>`
+        + (fill ? `<rect x="64" y="142" width="${Math.max(34, fill)}" height="34" rx="17" fill="${accent}"/>` : '')));
 }
