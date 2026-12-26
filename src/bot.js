@@ -58,6 +58,7 @@ export class Bot {
     #timers = [];
     #intervals = [];
     #activities = new Set();
+    #application = null;
 
     constructor({ token, prefix, intents = 0, guildId, logger = createLogger(), rest, WebSocket, footer = {}, shards = 'auto' } = {}) {
         if (!token) throw new TypeError('A bot token is required.');
@@ -215,7 +216,7 @@ export class Bot {
      */
     async #checkActivitySetup(activity) {
         try {
-            const app = await this.rest.get('/applications/@me');
+            const app = await this.#app();
             this.applicationId ??= app.id;
             const portal = `https://discord.com/developers/applications/${app.id}`;
             const commands = await this.rest.get(`/applications/${app.id}/commands`).catch(() => []);
@@ -429,10 +430,9 @@ export class Bot {
             SIGTERM: () => this.stop(),
         };
         for (const [event, handler] of Object.entries(this.process)) process.on(event, handler);
-        await this.enableIntents();
         for (const activity of this.#activities) this.#serve(activity);
-        await this.loadEmojis();
-        const { total, concurrency } = await this.#shardPlan();
+        // Independent setup requests run at the same time to start faster.
+        const [, , { total, concurrency }] = await Promise.all([this.enableIntents(), this.loadEmojis(), this.#shardPlan()]);
         if (total > 1) this.logger.info(`Starting ${total} shards.`);
         for (let id = 0; id < total; id++) {
             const gateway = new Gateway({
@@ -457,6 +457,15 @@ export class Bot {
         }
     }
 
+    /** The application, fetched once and shared by the setup steps. */
+    #app() {
+        this.#application ??= this.rest.get('/applications/@me').catch(error => {
+            this.#application = null;
+            throw error;
+        });
+        return this.#application;
+    }
+
     async #shardPlan() {
         if (Number.isInteger(this.shards) && this.shards > 0) return { total: this.shards, concurrency: 1 };
         try {
@@ -470,7 +479,7 @@ export class Bot {
     /** Downloads the emojis added to the application, so they can be used as :name:. */
     async loadEmojis() {
         try {
-            const { id } = await this.rest.get('/applications/@me');
+            const { id } = await this.#app();
             this.applicationId = id;
             const { items = [] } = await this.rest.get(`/applications/${id}/emojis`);
             this.emojis = new Map(items.map(emoji => [emoji.name, emoji]));
@@ -490,13 +499,15 @@ export class Bot {
         ].filter(([intent]) => this.intents & intent);
         if (!needed.length) return;
         try {
-            const { flags = 0 } = await this.rest.get('/applications/@me');
+            const app = await this.#app();
+            const flags = app.flags ?? 0;
             const missing = needed.filter(([, full, limited]) => !(flags & (full | limited)));
             if (!missing.length) return;
             // Only the three "limited" intent flags can be edited; keep the ones already set.
             let next = flags & (1 << 13 | 1 << 15 | 1 << 19);
             for (const [, , limited] of missing) next |= limited;
             await this.rest.patch('/applications/@me', { flags: next });
+            this.#application = Promise.resolve({ ...app, flags: next });
             this.logger.info(`Enabled: ${missing.map(item => item[3]).join(', ')}.`);
         } catch (error) {
             this.logger.warn(`Could not enable intents (${error.message}). Turn them on in the Developer Portal, tab "Bot".`);
@@ -612,8 +623,7 @@ export class Bot {
                 if (!this.registered) {
                     this.registered = true;
                     this.logger.info(`Logged in as ${data.user.username}.`);
-                    await this.#createFooter(data.user);
-                    await this.registerCommands(data.application.id);
+                    await Promise.all([this.#createFooter(data.user), this.registerCommands(data.application.id)]);
                 }
             } else if (event === 'INTERACTION_CREATE') {
                 await this.#interaction(data);

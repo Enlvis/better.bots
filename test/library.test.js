@@ -69,8 +69,14 @@ test('REST waits on 429 and keeps tokens out of errors', async () => {
 test('store persists values and refuses damaged files', () => {
     const directory = mkdtempSync(join(tmpdir(), 'bb-'));
     const path = join(directory, 'db.json');
-    new Store(path).update('n', n => n + 1, 0);
-    assert.equal(new Store(path).get('n'), 1);
+    const first = new Store(path);
+    first.update('n', n => n + 1, 0);
+    first.update('n', n => n + 1, 0);
+    assert.equal(new Store(path).get('n'), undefined); // saved together a moment later
+    first.flush();
+    assert.equal(new Store(path).get('n'), 2);
+    new Store(path, { delay: 0 }).set('n', 3);
+    assert.equal(new Store(path).get('n'), 3);
     writeFileSync(path, '{broken');
     assert.throws(() => new Store(path), /Cannot read/);
     rmSync(directory, { recursive: true, force: true });

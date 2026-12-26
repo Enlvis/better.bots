@@ -464,7 +464,7 @@ db.update('punkty:123', n => n + 1, 0);
 db.get('punkty:123', 0);
 ```
 
-Też `set`, `has`, `keys(prefiks)`, `delete`. Jeden proces na plik.
+Też `set`, `has`, `keys(prefiks)`, `delete`. Jeden proces na plik. Zmiany zapisują się razem po 250 ms (i przy wyłączeniu bota), `db.flush()` zapisuje od razu, a `new Store(plik, { delay: 0 })` zapisuje przy każdej zmianie.
 
 ```js
 banner({ title: 'Sklep', subtitle: 'Witaj', image: './assets/logo.png', accent: '#8b5cf6' });
@@ -472,7 +472,7 @@ progressCard({ title: 'Cel serwera', value: 640, max: 1000 });
 renderSVG('<svg ...>...</svg>');
 ```
 
-Zwracają PNG do `.image()`.
+Zwracają PNG do `.image()`. Grafiki renderują się w kilka milisekund dzięki wbudowanej czcionce. Tekst z emoji lub nietypowym alfabetem korzysta z czcionek systemowych i trwa dłużej.
 
 ## Zaawansowane
 

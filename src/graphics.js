@@ -1,5 +1,20 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
+
+// A bundled font makes rendering about 10x faster than scanning all system fonts.
+const FONTS = ['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'].map(name => fileURLToPath(new URL(`./fonts/${name}`, import.meta.url)));
+const BUNDLED = { loadSystemFonts: false, fontFiles: FONTS, defaultFontFamily: 'DejaVu Sans' };
+// Characters the bundled font covers (Latin, Greek, Cyrillic, common symbols); others use system fonts.
+const COVERED = /^[\u0000-\u024f\u0370-\u04ff\u1e00-\u1eff\u2000-\u27bf]*$/u;
+
+/** Font settings for one SVG: fast bundled font, or system fonts for emoji and other scripts. */
+function fontsFor(svg) {
+    const text = svg.replace(/<[^>]*>/g, '');
+    return COVERED.test(text) ? BUNDLED : { loadSystemFonts: true, fontFiles: FONTS, defaultFontFamily: 'DejaVu Sans' };
+}
+
+const cache = new Map();
 
 const BACKGROUND = '#111827';
 const escape = value => String(value).replace(/[\u0000-\u001f]/g, ' ')
@@ -31,7 +46,13 @@ function embed(source) {
 
 /** Renders any SVG string to a PNG buffer (Discord does not preview SVG files). */
 export function renderSVG(svg) {
-    return new Resvg(svg, { font: { loadSystemFonts: true } }).render().asPng();
+    // The same picture is rendered once; up to 100 recent pictures are kept.
+    const hit = cache.get(svg);
+    if (hit) return hit;
+    const png = new Resvg(svg, { font: fontsFor(svg) }).render().asPng();
+    cache.set(svg, png);
+    if (cache.size > 100) cache.delete(cache.keys().next().value);
+    return png;
 }
 
 const document = (width, height, body) =>
@@ -62,7 +83,7 @@ export function footer({ label = 'better.bots', accent = '#8b5cf6', image } = {}
         + 'stroke="#111827" stroke-width="5" stroke-linejoin="round" paint-order="stroke"';
     const measure = (value, size) => new Resvg(document(4000, 200,
         `<text x="0" y="120" font-size="${size}" ${style}>${escape(value)}</text>`),
-    { font: { loadSystemFonts: true } }).getBBox()?.width ?? 0;
+    { font: fontsFor(value) }).getBBox()?.width ?? 0;
 
     const sign = measure('×', 48);
     const room = 1000 - 40 - logo - sign - gap * 2;

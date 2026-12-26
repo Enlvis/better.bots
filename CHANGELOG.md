@@ -8,6 +8,10 @@
 - Fixed: a rate-limited route no longer delays the result of the request that used the last slot.
 - Fixed: a ticket channel is removed when its first message cannot be sent.
 - `bot.interval(fn, ms)` runs code regularly and stops with the bot.
+- Faster: graphics use a bundled DejaVu Sans font instead of scanning system fonts (banner 238 → 14 ms, footer 179 → 5 ms,
+  level card 64 → 6 ms) and repeated pictures are cached; text with emoji still uses system fonts.
+- Faster start: setup requests run in parallel and the application is fetched once; commands register while the footer is made.
+- `Store` saves changes together after 250 ms (and on exit) instead of writing the whole file on every change; `flush()` saves now.
 
 ## 0.3.0-beta.0
 
