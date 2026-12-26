@@ -33,7 +33,7 @@ export function setupTickets(bot, options = {}) {
     const busy = new Set();
 
     // Reading message text for the transcript needs the privileged Message Content intent.
-    if (logChannel) bot.gateway.intents |= Intents.GuildMessages | Intents.MessageContent;
+    if (logChannel) bot.intents |= Intents.GuildMessages | Intents.MessageContent;
 
     const isStaff = ctx => Boolean(BigInt(ctx.member?.permissions ?? 0) & ADMIN)
         || Boolean(staffRole && ctx.member?.roles?.includes(staffRole));

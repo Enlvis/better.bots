@@ -4,8 +4,9 @@ const FATAL = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
 
 /** Gateway v10 connection with heartbeat, resume and reconnect. */
 export class Gateway {
-    constructor({ token, intents, onDispatch, onFatal, logger, WebSocket = globalThis.WebSocket }) {
-        Object.assign(this, { token, intents, onDispatch, onFatal, logger, WebSocket });
+    constructor({ token, intents, onDispatch, onFatal, logger, WebSocket = globalThis.WebSocket, shard, presence }) {
+        // shard: [id, total]; presence: () => current status, sent when identifying.
+        Object.assign(this, { token, intents, onDispatch, onFatal, logger, WebSocket, shard, presence });
         this.sequence = null;
         this.sessionId = null;
         this.resumeUrl = null;
@@ -39,7 +40,7 @@ export class Gateway {
     }
 
     #send(op, d) {
-        if (this.socket.readyState === 1) this.socket.send(JSON.stringify({ op, d }));
+        if (this.socket?.readyState === 1) this.socket.send(JSON.stringify({ op, d }));
     }
 
     #receive({ op, d, s, t }) {
@@ -80,9 +81,16 @@ export class Gateway {
             this.#send(2, {
                 token: this.token,
                 intents: this.intents,
+                shard: this.shard,
+                presence: this.presence?.(),
                 properties: { os: process.platform, browser: 'better.bots', device: 'better.bots' },
             });
         }
+    }
+
+    /** Changes the bot's status on this connection. */
+    setPresence(presence) {
+        this.#send(3, presence);
     }
 
     #stopHeartbeat() {

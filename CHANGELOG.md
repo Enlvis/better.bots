@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0-beta.0
+
+- Commands: subcommands and groups (`'ticket otworz'`), short option form, choices, min/max, autocomplete,
+  channel types, mentionable, right-click user and message commands, `dm`, `everywhere`, `nsfw`, translations.
+- Options of type user, role, channel and attachment are full objects that print as mentions.
+- Components V2: thumbnails, galleries, files, collapsibles, big separators, spoilers, overflow menu (`more`),
+  premium buttons, user/role/channel/mentionable menus (`pick`), link buttons from URLs.
+- Forms (`form()`): selects, file upload, radio, checkboxes, checkbox, color picker, text; values as placeholders.
+- Activities: `activity('./folder')` serves a page with Discord sign-in (bundled Embedded App SDK); buttons and commands open it.
+  Bulk command updates keep the Activity Entry Point command.
+- Replies: `deferUpdate`, `deleteReply`, follow-up edits, autocomplete, `launchActivity`.
+- Messages: `bot.edit`, `delete`, `dm`, `react`, `poll`, `typing`, `webhook()`.
+- Bot: `status()`, automatic sharding, cache, friendly events with automatic intents, Presence Intent.
+- Admin commands are also checked at run time. User-facing errors are in Polish.
+- Breaking: `bot.gateway` is replaced by `bot.gateways`; option values of entity types are objects.
+
 ## 0.2.0-beta.2
 
 - Added `panel().menu()`, `.header()`, `.list()` and `panel({ lines: true })`.

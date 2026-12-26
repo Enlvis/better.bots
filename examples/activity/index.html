@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Moja aktywność</title>
+    <style>
+        body { margin: 0; height: 100vh; display: grid; place-items: center; background: #1e1f22; color: #f2f3f5; font-family: system-ui, sans-serif; }
+        h1 { font-weight: 600; }
+    </style>
+</head>
+<body>
+    <h1 id="hello">Łączenie z Discordem...</h1>
+    <script type="module">
+        import { discord } from '/better.js';
+
+        const { user } = await discord();
+        document.getElementById('hello').textContent = `Cześć, ${user.global_name ?? user.username}!`;
+    </script>
+</body>
+</html>

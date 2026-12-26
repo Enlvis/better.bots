@@ -1,6 +1,6 @@
 {
   "name": "@enlvis/better.bots",
-  "version": "0.2.0-beta.2",
+  "version": "0.3.0-beta.0",
   "description": "Discord bot library with Components V2, commands, storage and SVG graphics.",
   "type": "module",
   "main": "./src/index.js",
@@ -18,7 +18,7 @@
     "start": "node --env-file=.env examples/bot.js",
     "preview": "node examples/preview.js",
     "test": "node --test",
-    "check": "node --check examples/bot.js && node --check examples/commands/panel.js && node --check examples/preview.js && node --check src/bot.js && node --check src/components.js && node --check src/constants.js && node --check src/context.js && node --check src/footer-asset.js && node --check src/gateway.js && node --check src/graphics.js && node --check src/index.js && node --check src/logger.js && node --check src/registry.js && node --check src/rest.js && node --check src/start.js && node --check src/store.js && node --check src/tickets.js && node --check bin/create.js"
+    "check": "node --check bin/create.js && node --check examples/bot.js && node --check examples/commands/panel.js && node --check examples/preview.js && node --check src/activity/index.js && node --check src/bot.js && node --check src/commands.js && node --check src/components.js && node --check src/constants.js && node --check src/context.js && node --check src/footer-asset.js && node --check src/gateway.js && node --check src/graphics.js && node --check src/index.js && node --check src/logger.js && node --check src/registry.js && node --check src/rest.js && node --check src/start.js && node --check src/store.js && node --check src/tickets.js && node --check src/webhook.js"
   },
   "repository": {
     "type": "git",

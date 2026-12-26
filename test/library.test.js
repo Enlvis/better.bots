@@ -31,7 +31,7 @@ test('slash command, cooldown and hidden internal errors', async () => {
     for (const name of ['ping', 'ping', 'boom']) await bot.dispatch('INTERACTION_CREATE', slash(name));
     const texts = calls.map(c => c.body.data.components[0].content);
     assert.equal(texts[0], 'pong');
-    assert.match(texts[1], /Wait/);
+    assert.match(texts[1], /Poczekaj/);
     assert.doesNotMatch(texts[2], /secret/);
 });
 
@@ -165,7 +165,7 @@ test('global prefix: slash by default, prefix on demand, admin stays slash-only'
     await send('!hej');
     await send('!secret');
     assert.equal(calls[0].body.components[0].content, 'Hello');
-    assert.match(calls[1].body.components[0].content, /Use \/secret/);
+    assert.match(calls[1].body.components[0].content, /Użyj \/secret/);
 });
 
 test('prefix turns on Message Content Intent once and keeps other flags', async () => {

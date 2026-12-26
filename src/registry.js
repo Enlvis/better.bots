@@ -3,22 +3,29 @@ const steps = [];
 
 export const declare = step => { steps.push(step); };
 
-export const command = (...args) => { steps.push(bot => bot.command(...args)); };
-export const component = (id, run) => { steps.push(bot => bot.component(id, run)); };
+export const command = (...args) => { declare(bot => bot.command(...args)); };
+export const userCommand = (...args) => { declare(bot => bot.userCommand(...args)); };
+export const messageCommand = (...args) => { declare(bot => bot.messageCommand(...args)); };
+export const component = (id, run) => { declare(bot => bot.component(id, run)); };
+export const on = (event, listener) => { declare(bot => bot.on(event, listener)); };
 
+/** global().prefix('!').name('Serwer').footer(false).status('Pomagam') */
 export function global() {
-    const settings = {
-        prefix: value => { steps.push(bot => bot.global().prefix(value)); return settings; },
-        name: value => { steps.push(bot => bot.global().name(value)); return settings; },
-        footer: value => { steps.push(bot => bot.global().footer(value)); return settings; },
-    };
+    const settings = {};
+    for (const key of ['prefix', 'name', 'footer', 'status']) {
+        settings[key] = (...args) => {
+            declare(bot => bot.global()[key](...args));
+            return settings;
+        };
+    }
     return settings;
 }
 
 /** Loads every .js file of a directory when the bot starts. */
 export const folder = path => { declare(bot => bot.load(path)); };
 
+/** Runs the declarations this bot has not applied yet (also those added while loading a folder). */
 export async function applyDeclarations(bot) {
-    // Steps added while loading a folder are picked up by the same loop.
-    for (const step of steps) await step(bot);
+    bot.applied ??= 0;
+    while (bot.applied < steps.length) await steps[bot.applied++](bot);
 }

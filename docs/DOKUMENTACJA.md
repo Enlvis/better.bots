@@ -1,140 +1,174 @@
-# better.bots — dokumentacja (0.2 beta)
+# better.bots — dokumentacja (0.3 beta)
 
-Biblioteka do botów Discord w JavaScript, napisana bezpośrednio na API Discorda, z wiadomościami Components V2.
+Biblioteka do botów Discord w JavaScript z pełnym Components V2. Napisana bezpośrednio na API Discorda, bez discord.js.
 
 ## Spis treści
 
-1. [Instalacja](#instalacja)
-2. [Pierwszy bot](#pierwszy-bot)
-3. [Komendy](#komendy)
+1. [Start](#start)
+2. [Komendy](#komendy)
+3. [Odpowiedzi](#odpowiedzi)
 4. [Panele](#panele)
-5. [Przyciski, menu i formularze](#przyciski-menu-i-formularze)
-6. [Pola automatyczne](#pola-automatyczne)
-7. [Ustawienia globalne i footer](#ustawienia-globalne-i-footer)
-8. [Tickety](#tickety)
-9. [Baza danych](#baza-danych)
-10. [Grafiki](#grafiki)
-11. [Zaawansowane](#zaawansowane)
-12. [Problemy i ograniczenia](#problemy-i-ograniczenia)
+5. [Przyciski i menu](#przyciski-i-menu)
+6. [Formularze](#formularze)
+7. [Pola automatyczne i emoji](#pola-automatyczne-i-emoji)
+8. [Wiadomości](#wiadomości)
+9. [Zdarzenia](#zdarzenia)
+10. [Aktywności (strony w Discordzie)](#aktywności-strony-w-discordzie)
+11. [Ustawienia globalne, status i footer](#ustawienia-globalne-status-i-footer)
+12. [Tickety](#tickety)
+13. [Baza danych i grafiki](#baza-danych-i-grafiki)
+14. [Zaawansowane](#zaawansowane)
+15. [Problemy i ograniczenia](#problemy-i-ograniczenia)
 
-## Instalacja
+## Start
 
-Potrzebujesz Node.js 22.12 lub nowszego.
-
-1. W Discord Developer Portal utwórz aplikację i skopiuj token z zakładki **Bot**.
-2. Zaproś bota na serwer linkiem z zakresami `bot` i `applications.commands`.
-3. Nadaj mu uprawnienia: widzenie kanałów, wysyłanie wiadomości, załączanie plików.
-4. Wersji 0.2 nie ma jeszcze na npm, więc zainstaluj ją z folderu:
-
-```sh
-cd better.bots && npm ci && cd ..
-mkdir moj-bot && cd moj-bot
-npm init -y && npm pkg set type=module
-npm install ../better.bots
-```
-
-5. Utwórz plik `.env` (nie udostępniaj go i dodaj do `.gitignore`):
-
-```sh
-DISCORD_TOKEN=twoj_token
-GUILD_ID=id_serwera
-```
-
-`GUILD_ID` jest opcjonalne. Z nim komendy pojawiają się od razu na jednym serwerze, bez niego są globalne.
-
-## Pierwszy bot
-
-Najszybciej:
+Potrzebujesz Node.js 22.12 lub nowszego i bota z [Discord Developer Portal](https://discord.com/developers/applications).
 
 ```sh
 npx @enlvis/better.bots
 ```
 
-Polecenie tworzy pliki, instaluje zależności, pyta o token (nie pokazuje go) i uruchamia bota.
-Z `--no-start` tworzy same pliki.
+Polecenie tworzy projekt (`src/`, `assets/`, `index.js`, `.env`), instaluje zależności, pyta o token i uruchamia bota. Zaproś bota na serwer z zakresami `bot` i `applications.commands`. Wpisz w `.env` `GUILD_ID=id_serwera`, aby komendy pojawiały się od razu.
 
-Powstaną `src/`, `assets/`, `index.js`, `.env`, `.gitignore` i `package.json`. Istniejące pliki nie są nadpisywane.
-`npx @enlvis/better.bots moj-bot` tworzy projekt w nowym folderze. Komendy dopisujesz w plikach w `src/`.
-Polecenie zadziała po opublikowaniu paczki na npm.
-
-Ręcznie:
-
-Plik `index.js`:
+Najmniejszy bot:
 
 ```js
-import { command, panel, start } from '@enlvis/better.bots';
+import { command, start } from '@enlvis/better.bots';
 
 command('hej', 'Cześć {name}!');
-
-command('panel', panel()
-    .title('Witaj')
-    .button('Przywitaj się', 'Siema!'));
 
 start();
 ```
 
-Uruchom: `node index.js`, a potem wpisz `/hej` na serwerze.
-
-Przy każdym starcie bot zastępuje komendy slash aplikacji (w wybranym zakresie) tymi z kodu.
+Do istniejącego projektu (z `"type": "module"` w `package.json`): `npm install @enlvis/better.bots`.
 
 ## Komendy
 
-Krótka forma: `command(nazwa, odpowiedź)`. Odpowiedzią może być tekst, panel albo funkcja.
-
 ```js
-command('kto', ctx => `To Ty: ${ctx.user.username}`);
+command('hej', 'Cześć!');                                   // nazwa i odpowiedź
+command('regulamin', 'Pokazuje regulamin', panel()...);      // nazwa, opis i odpowiedź
+command('ping', 'Sprawdza bota', 'Pong!', { cooldown: 5, private: true });
 ```
 
-Z opisem: `command(nazwa, opis, panel, dodatki)`.
+Odpowiedzią może być tekst, panel, formularz albo funkcja `ctx => ...`, która zwraca jedno z nich.
 
-Pełna forma:
+### Subkomendy
+
+Spacja w nazwie tworzy subkomendę, dwie spacje grupę:
+
+```js
+command('ticket otworz', 'Otwiera ticket', 'Otwarto!');
+command('ticket zamknij', 'Zamyka ticket', 'Zamknięto!');
+command('ustawienia kanal logi', 'Kanał logów', 'Zapisano.');
+```
+
+Komenda z subkomendami nie może działać sama (`/ticket` i `/ticket otworz` naraz to błąd).
+
+### Opcje
+
+```js
+command('daj', 'Daje punkty', ctx => `${ctx.options.osoba} dostaje ${ctx.options.ile} pkt.`, {
+    options: {
+        osoba: 'user',                                   // wymagana
+        ile: { type: 'integer', min: 1, max: 100 },      // liczba z zakresem
+        powod: 'string?',                                // ? = opcjonalna
+        kolor: ['Czerwony', 'Niebieski'],                // lista do wyboru
+        gra: { type: 'string', autocomplete: ['Minecraft', 'Fortnite', 'Roblox'] },
+        kanal: { type: 'channel', channels: ['text', 'voice'] },
+    },
+});
+```
+
+| Typ | Wartość w `ctx.options` |
+| --- | --- |
+| `string`, `integer`, `number`, `boolean` | tekst, liczba, tak/nie |
+| `user` | użytkownik (`.id`, `.username`, `.member`); w tekście daje wzmiankę |
+| `role`, `channel` | rola lub kanał; w tekście daje wzmiankę |
+| `mentionable` | użytkownik albo rola |
+| `attachment` | plik (`.url`, `.filename`, `.size`) — tylko slash |
+
+- `min`/`max`: zakres liczby albo długość tekstu.
+- `choices`: lista (`['A', 'B']`) albo obiekt (`{ 'Mała': 'S', 'Duża': 'L' }`). Nie łączy się z `autocomplete`.
+- `autocomplete`: lista (bot sam filtruje podczas pisania) albo funkcja `(tekst, ctx) => [...]`, maksymalnie 25 podpowiedzi.
+- `channels`: `text`, `voice`, `category`, `announcement`, `thread`, `stage`, `forum`, `media`.
+- `description`, `names`, `descriptions`: opis i tłumaczenia, np. `names: { 'en-US': 'give' }`.
+
+### Dodatki komendy
+
+| Pole | Działanie |
+| --- | --- |
+| `cooldown: 5` | Sekundy między użyciami dla jednej osoby |
+| `private: true` | Odpowiedź widzi tylko użytkownik |
+| `admin: true` | Tylko administratorzy; sprawdzane też przy każdym użyciu |
+| `permissions: '8192'` | Własne domyślne uprawnienia (liczba z Discorda) |
+| `dm: true` | Działa też w prywatnej wiadomości z botem |
+| `everywhere: true` | Instalacja na koncie użytkownika: wszędzie, także w cudzych DM |
+| `nsfw: true` | Tylko na kanałach NSFW |
+
+Domyślnie komendy działają tylko na serwerach.
+
+### Komendy pod prawym przyciskiem
+
+```js
+userCommand('Przywitaj', 'Cześć {target}!');                       // na użytkowniku
+messageCommand('Zgłoś', ctx => `Zgłoszono: ${ctx.target.content}`); // na wiadomości
+```
+
+`ctx.target` to kliknięty użytkownik albo wiadomość. Odpowiedź domyślnie widzi tylko klikający (`{ private: false }` to zmienia).
+
+### Pełna forma
 
 ```js
 command({
     name: 'powiedz',
     description: 'Powtarza tekst',
-    cooldown: 5,          // sekundy, osobno dla każdego użytkownika
-    admin: false,         // true: domyślnie tylko dla administratorów, tylko slash
-    options: [{ name: 'tekst', type: 'string', required: true }],
+    options: { tekst: 'string' },
     run: ctx => ctx.reply(ctx.options.tekst),
 });
 ```
 
-Nazwa: małe litery, cyfry, `-` i `_`, do 32 znaków. Typy opcji: `string`, `integer`, `number`, `boolean`, `user`, `channel`, `role`, `attachment` (tylko slash).
+## Odpowiedzi
 
-### Kontekst `ctx`
-
-| Element | Znaczenie |
+| W `ctx` | Działanie |
 | --- | --- |
 | `ctx.user`, `ctx.member`, `ctx.guildId`, `ctx.channelId` | Kto i gdzie |
-| `ctx.options` | Opcje komendy |
-| `ctx.reply(treść, { ephemeral: true })` | Odpowiedź (ephemeral: widzi tylko użytkownik) |
-| `ctx.defer()` | Daje więcej czasu; użyj, gdy praca trwa dłużej niż 3 sekundy |
-| `ctx.edit`, `ctx.update`, `ctx.showModal` | Tylko interakcje slash, przyciski i menu |
-| `ctx.values`, `ctx.fields`, `ctx.params` | Wybór z menu, pola formularza, dane z id |
+| `ctx.options`, `ctx.values`, `ctx.selected`, `ctx.fields`, `ctx.form`, `ctx.params`, `ctx.target` | Dane wejściowe |
+| `ctx.reply(treść, { ephemeral: true })` | Odpowiedź; kolejne wywołania wysyłają następne wiadomości |
+| `ctx.defer()` | „Bot myśli…”; użyj, gdy praca trwa dłużej niż 3 sekundy |
+| `ctx.deferUpdate()` | Przyjmuje kliknięcie bez żadnej odpowiedzi |
+| `ctx.update(treść)` | Zmienia wiadomość z klikniętym przyciskiem |
+| `ctx.edit(treść)`, `ctx.deleteReply()` | Edytuje lub usuwa odpowiedź (z id: także następne wiadomości) |
+| `ctx.showModal(form)` | Otwiera formularz |
+| `ctx.launchActivity()` | Otwiera aktywność (lub po prostu odpowiedz `activity()`) |
+
+Na odpowiedź masz 3 sekundy, potem token interakcji działa jeszcze 15 minut.
 
 ## Panele
 
-`panel({ accent: 0x8b5cf6 })` tworzy wiadomość Components V2.
+`panel({ accent: 0xff8c00, lines: true, spoiler: false })` tworzy wiadomość Components V2. `lines: true` wstawia linie między blokami, a `spoiler: true` zasłania cały panel.
 
 | Metoda | Działanie |
 | --- | --- |
 | `.title(tekst)` | Nagłówek |
 | `.header(wiersz, ...)` | Duże nagłówki w ramkach |
-| `.list(emoji, punkt, ...)` | Lista w cytacie z emoji przed każdym punktem |
 | `.text(markdown)` | Tekst |
-| `.image(ścieżkaLubBuffer, { name, alt })` | Obrazek lokalny |
-| `.section(tekst, button(...))` | Tekst z przyciskiem obok |
-| `.divider()` | Linia oddzielająca |
-| `.button(napis, odpowiedź, { style })` | Przycisk z gotową odpowiedzią |
-| `.buttons(button(...), ...)` | Rząd maksymalnie 5 przycisków |
-| `.menu({ etykieta: odpowiedź })` | Menu wyboru z gotowymi odpowiedziami |
-| `.select(id, ustawienia)` | Menu wyboru z własnym id |
+| `.list(emoji, punkt, ...)` | Lista w cytacie z emoji przed każdym punktem |
+| `.image(plik, { alt, spoiler })` | Obraz |
+| `.gallery(plik, plik, ...)` | Do 10 obrazów |
+| `.file(plik, { name, spoiler })` | Plik do pobrania |
+| `.section(tekst, './logo.png')` | Tekst z miniaturą po prawej |
+| `.section(tekst, button(...))` | Tekst z przyciskiem po prawej; tekst może być listą do 3 |
+| `.collapse(tytuł, tekst lub panel(), { description, open })` | Blok rozwijany po kliknięciu; kolejne łączą się (do 10) |
+| `.divider({ big, line })`, `.space(big)` | Linia lub sam odstęp |
+| `.button(napis, odpowiedź, { style })` | Przycisk |
+| `.menu({ ... })`, `.pick(typ, odpowiedź)` | Menu wyboru |
+| `.more({ ... })` | Menu „⋯” obok przycisków |
+| `.premium(idSKU)` | Przycisk kupna (Monetization) |
 | `.footer(true / false / 'podpis')` | Footer graficzny lub podpis |
 
-Limity: 4000 znaków i 40 komponentów.
+Pliki podajesz jako ścieżkę z `assets/` albo Buffer; linków z internetu biblioteka nie pobiera. Limity Discorda: 4000 znaków tekstu i 40 komponentów.
 
-`panel({ lines: true })` sam wstawia linie między blokami. Przykład regulaminu:
+Przykład regulaminu:
 
 ```js
 command('regulamin', panel({ accent: 0xff8c00, lines: true })
@@ -145,78 +179,201 @@ command('regulamin', panel({ accent: 0xff8c00, lines: true })
     .footer(':lion: © 2026 Lion Code × Regulamin'));
 ```
 
-## Przyciski, menu i formularze
-
-Najprościej:
+FAQ z rozwijanymi pytaniami:
 
 ```js
-panel().button('Regulamin', 'Nie spamuj.');
+command('faq', panel()
+    .title('FAQ')
+    .collapse('Ile kosztuje logo?', 'Od 50 zł.')
+    .collapse('Jak zamówić?', panel().text('Otwórz ticket.').button('Otwórz', 'Wkrótce!')));
 ```
 
-Menu wyboru (do 25 pozycji):
+## Przyciski i menu
+
+Odpowiedź przycisku to tekst, panel, formularz, funkcja albo link (`https://...` robi z niego przycisk-link):
 
 ```js
-command('menu', panel()
-    .title('Sklep')
-    .menu({
-        '<:cennik:123456789012345678> Cennik': 'Logo: 50 zł',
-        '<:osoba:123456789012345679> Moje ID': ctx => ctx.user.id,
-    }));
+panel()
+    .button('Regulamin', 'Nie spamuj.')
+    .button(':www: Strona', 'https://example.com')
+    .button('Usuń', 'Usunięto.', { style: 'danger' });
 ```
 
-Każda pozycja musi zaczynać się od emoji (własnego z serwera `<:nazwa:id>` albo zwykłego), inaczej bot zgłosi błąd przy starcie. Na liście wygląda to jak `emoji × nazwa`. To samo dotyczy `select` typu `string`.
+Style: `primary`, `secondary`, `success`, `danger`. Napis może zaczynać się od emoji.
 
-Z własnym id, gdy potrzebujesz logiki:
+**Menu z pozycjami.** Każda pozycja musi mieć emoji i wyświetla się jako `emoji × nazwa`:
 
 ```js
-command('opinia', panel().buttons(button('Napisz', { id: 'opinia:otworz' })));
-
-component('opinia:otworz', ctx => ctx.showModal(
-    modal('opinia:wyslij', 'Opinia', [{ id: 'tekst', label: 'Twoja opinia', long: true, max: 500 }])));
-
-component('opinia:wyslij', ctx => ctx.reply(`Dzięki: ${ctx.fields.tekst}`, { ephemeral: true }));
+panel().menu({
+    ':cennik: Cennik': 'Logo: 50 zł',
+    ':osoba: Kim jestem': 'Jesteś {name}',
+});
 ```
 
-- `button(napis, { id, url, style, disabled })`, style: `primary`, `secondary`, `success`, `danger`.
-- `select(id, { type, options, placeholder, min, max })`, typy: `string`, `user`, `role`, `channel`.
-- `modal(id, tytuł, pola)`: 1–5 pól `{ id, label, long, required, placeholder, max }`.
-- Id `sklep:kup:42` trafia do `component('sklep:kup', ...)` z `ctx.params` równym `['42']`.
-
-Przyciski i menu z funkcją w panelach tworzonych osobno dla użytkownika dostają własne id i działają do restartu bota (maksymalnie 5000 ostatnich). Panele stałe działają także po restarcie.
-
-## Emoji bota
-
-Dodaj emoji w Developer Portal (Twoja aplikacja, zakładka **Emojis**). Przy starcie bot pobiera je sam i możesz pisać `:nazwa:` w tekstach, przyciskach i menu:
+**Menu osób, ról i kanałów.** `{selected}` w odpowiedzi to wybrane wzmianki:
 
 ```js
-command('sklep', panel()
-    .title(':sklep: Sklep')
-    .menu({ ':cennik: Cennik': 'Logo: 50 zł' }));
+panel().pick('user', 'Wybrałeś {selected}', { max: 3 });
+panel().pick('channel', 'Kanał: {selected}', { channels: ['text'] });
 ```
 
-Po dodaniu nowego emoji uruchom bota ponownie. Nazwy pojawiają się w logach przy starcie.
+Typy: `user`, `role`, `channel`, `mentionable` (osoby i role).
 
-## Pola automatyczne
+**Menu „⋯”** (do 8 pozycji; `!` na końcu robi pozycję czerwoną, link otwiera stronę):
+
+```js
+panel().button('Zamów', 'OK').more({ ':edit: Edytuj': 'Edycja...', 'Usuń!': 'Usunięto.', 'Pomoc': 'https://example.com' });
+```
+
+Panele stałe działają po restarcie bota. Przyciski z funkcją w panelach tworzonych dla jednej osoby działają do restartu (ostatnie 5000).
+
+**Własne id**, gdy potrzebujesz większej kontroli:
+
+```js
+command('sklep', panel().buttons(button('Kup', { id: 'sklep:kup:42' })));
+component('sklep:kup', ctx => ctx.reply(`Kupujesz produkt ${ctx.params[0]}`)); // params: ['42']
+```
+
+Też: `button(napis, { url })`, `button(undefined, { sku })`, `select(id, { type, options, channels, min, max })`.
+
+## Formularze
+
+```js
+command('opinia', form('Twoja opinia', {
+    'Nick': 'text',
+    'Opinia': 'long',
+    'Ocena': ['⭐ 5', '⭐ 4', '⭐ 3'],
+    'Zrzut ekranu': 'file?',
+    'Zgoda na publikację': 'checkbox',
+}, 'Dzięki {Nick}! Ocena: {Ocena}'));
+```
+
+Formularz może być też odpowiedzią przycisku: `.button('Napisz opinię', form(...))`. Wartości trafiają do `{Nazwa pola}` w odpowiedzi i do `ctx.form['Nazwa pola']`.
+
+| Pole | Co to |
+| --- | --- |
+| `'text'`, `'long'` | Tekst w jednej linii lub dłuższy |
+| `['🍕 A', '🍔 B']` | Menu wyboru (z emoji) |
+| `'user'`, `'role'`, `'channel'`, `'mentionable'` | Wybór osoby, roli, kanału |
+| `'file'` | Wgrywanie plików |
+| `{ type: 'radio', options: ['A', 'B'] }` | Jeden z kilku |
+| `{ type: 'checkboxes', options: ['A', 'B'] }` | Kilka z kilku |
+| `'checkbox'` | Pojedyncze tak/nie |
+| `'color'` | Wybór koloru |
+| `{ type: 'info', text: '...' }` | Sam tekst w formularzu |
+
+`?` na końcu robi pole opcjonalnym. W obiekcie możesz dodać `description`, `placeholder`, `min`, `max`, `value` (wartość domyślna), `types` (dla plików: `['image', '.pdf']`). Formularz ma tytuł do 45 znaków i do 5 pól.
+
+## Pola automatyczne i emoji
 
 | Pole | Zamienia się w |
 | --- | --- |
-| `{name}` | nazwa użytkownika |
+| `{name}`, `{username}` | Nazwa wyświetlana i nazwa konta |
 | `{userid}`, `{discordid}` | ID użytkownika |
+| `{mention}` | Wzmianka (bez pingowania) |
+| `{selected}` | Wybór z menu osób, ról lub kanałów |
+| `{target}` | Cel komendy pod prawym przyciskiem |
+| `{Nazwa pola}` | Wartość z formularza |
 
-Działają w tekstach i tytułach odpowiedzi. Nie działają w napisach przycisków ani w `bot.send`. `<@{userid}>` pokazuje wzmiankę bez pingowania.
+**Emoji bota.** Dodaj emoji w Developer Portal (Twoja aplikacja, zakładka **Emojis**). Przy starcie bot pobiera je sam i piszesz `:nazwa:` w tekstach, przyciskach, menu, reakcjach i ankietach. Nazwy pojawiają się w logach przy starcie.
 
-## Ustawienia globalne i footer
+## Wiadomości
+
+```js
+const message = await bot.send('ID_KANALU', panel().title('Ogłoszenie'));
+await bot.edit('ID_KANALU', message.id, 'Zmieniona treść');
+await bot.delete('ID_KANALU', message.id);
+await bot.dm('ID_UZYTKOWNIKA', 'Cześć!');
+await bot.react('ID_KANALU', message.id, '👍');
+await bot.poll('ID_KANALU', 'Pizza czy burger?', ['🍕 Pizza', '🍔 Burger'], { hours: 24, multi: false });
+await bot.typing('ID_KANALU');
+```
+
+`bot.send(kanał, treść, { user, ping: true })`: `user` wypełnia pola automatyczne, `ping` powiadamia wspomniane osoby.
+
+**Webhooki** (Ustawienia kanału, Integracje):
+
+```js
+const hook = webhook('https://discord.com/api/webhooks/...');
+await hook.send(panel().title('Nowa wersja!'), { name: 'Aktualizacje' });
+```
+
+Przyciski i menu działają tylko w webhookach utworzonych przez bota.
+
+## Zdarzenia
+
+```js
+on('join', (member, bot) => bot.send('ID_KANALU', 'Witaj {mention}!', { user: member.user, ping: true }));
+on('message', message => console.log(message.content));
+```
+
+| Nazwa | Kiedy |
+| --- | --- |
+| `ready` | Bot się połączył |
+| `message`, `edit`, `delete` | Wiadomość wysłana, zmieniona, usunięta (`message` pomija boty) |
+| `join`, `leave`, `member` | Ktoś dołącza, wychodzi, zmienia się (role, nick) |
+| `reaction`, `unreaction` | Reakcja dodana lub usunięta |
+| `voice` | Zmiana na kanale głosowym |
+| `server` | Bot widzi serwer (przy starcie i po dodaniu) |
+| `presence` | Zmiana statusu użytkownika |
+
+Bot sam włącza potrzebne uprawnienia połączenia (intenty), także uprzywilejowane, jeśli Discord na to pozwala. Działa też każda surowa nazwa z Discorda, np. `on('GUILD_BAN_ADD', ...)`.
+
+## Aktywności (strony w Discordzie)
+
+Aktywność to Twoja strona internetowa otwierana w oknie Discorda, np. gra albo panel. Bot sam ją serwuje i loguje użytkownika.
+
+```js
+import { activity, command, panel, start } from '@enlvis/better.bots';
+
+const strona = activity('./strona');          // folder z index.html, serwer na porcie 3000
+
+command('gra', panel()
+    .title('Mini gra')
+    .button('Zagraj', strona));               // przycisk otwiera stronę
+
+command('graj', 'Otwiera grę', strona);       // albo od razu komenda
+
+start();
+```
+
+Strona `strona/index.html` (gotowy przykład jest w `examples/activity`):
+
+```html
+<h1 id="hello">Łączenie...</h1>
+<script type="module">
+    import { discord } from '/better.js';
+    const { user, sdk } = await discord();
+    document.getElementById('hello').textContent = `Cześć, ${user.username}!`;
+</script>
+```
+
+`discord()` łączy stronę z Discordem i zwraca zalogowanego użytkownika, `guildId`, `channelId` oraz `sdk` (Embedded App SDK do dalszych funkcji). Inne zakresy: `discord({ scope: ['identify', 'guilds'] })`.
+
+Jednorazowa konfiguracja:
+
+1. W Developer Portal, zakładka **OAuth2**: skopiuj **Client Secret** do `.env` jako `DISCORD_CLIENT_SECRET=...` i dodaj Redirect `https://127.0.0.1`.
+2. Strona musi być dostępna z internetu przez HTTPS. Do testów: `npx cloudflared tunnel --url http://localhost:3000` (dostaniesz adres `https://...trycloudflare.com`).
+3. Zakładka **Activities > URL Mappings**: ustaw `/` na ten adres (bez `https://`).
+4. Zakładka **Activities > Settings**: włącz **Enable Activities**.
+
+Discord tworzy wtedy komendę startową aktywności (w menu aplikacji), a bot ją zachowuje przy rejestracji komend. `activity()` bez folderu tylko otwiera aktywność, gdy stronę hostujesz gdzie indziej. Adres z `trycloudflare.com` zmienia się po każdym uruchomieniu, więc na stałe użyj własnej domeny.
+
+## Ustawienia globalne, status i footer
 
 ```js
 global()
-    .prefix('!')          // także !komenda; '' lub '/' to tylko slash (domyślnie)
-    .name('Mój serwer')   // tekst w footerze
-    .footer(true);        // footer we wszystkich panelach
+    .prefix('!')                        // także !komenda; '' lub '/' to tylko slash (domyślnie)
+    .name('Mój serwer')                 // tekst w footerze
+    .footer(true)                       // footer we wszystkich panelach
+    .status('Pomagam na serwerze');     // opis pod nazwą bota
 ```
 
-Prefix wymaga **Message Content Intent**. Bot włącza go sam przy starcie; jeśli Discord na to nie pozwoli (duże boty wymagają weryfikacji), włącz go w Developer Portal. Argumenty komend z prefixem oddziela się spacjami, a ostatni tekst przyjmuje resztę wiadomości. Odpowiedzi na prefix są zawsze publiczne.
+Status: `status(tekst, typ, stan)`. Typy: `custom` (domyślny), `playing`, `listening`, `watching`, `competing`, `streaming`. Stany: `online`, `idle`, `dnd`, `invisible`. W trakcie działania: `bot.status('Minecraft', 'playing')`.
 
-Footer to przezroczysty obraz 1000x150 `{logo} × {nazwa}`, zapisywany jako `assets/footer.png`. Domyślnie używa avatara i nazwy bota. Własnego lub zmienionego pliku bot nie nadpisuje; usuń go, aby wygenerować nowy. `.footer(...)` na panelu ma pierwszeństwo przed ustawieniem globalnym.
+**Prefix** włącza Message Content Intent automatycznie. Argumenty oddziela się spacjami, ostatni tekst przyjmuje resztę wiadomości. Działają też subkomendy (`!ticket otworz`). Komendy `admin` działają tylko jako slash.
+
+**Footer** to przezroczysty obraz 1000x150 `{logo} × {nazwa}` w `assets/footer.png`, z avatarem i nazwą bota. Własnego pliku bot nie nadpisuje. Tekstowy `.footer('podpis')` zastępuje obraz, a `.footer(false)` na panelu go wyłącza.
 
 ## Tickety
 
@@ -226,62 +383,54 @@ tickets({
     category: 'ID_KATEGORII',
     logChannel: 'ID_KANALU',
     types: ['Pomoc', 'Zakup'],
-    command: 'ticket',
     texts: { title: 'Pomoc' },
 });
 ```
 
-Wszystko jest opcjonalne, wystarczy `tickets()`. Administrator wpisuje `/ticket`, a użytkownik klika przycisk, opisuje sprawę i dostaje prywatny kanał. Jedna osoba ma jeden otwarty ticket. Obsługa może go przejąć, a autor lub obsługa zamknąć.
+Wystarczy samo `tickets()`. Administrator wpisuje `/ticket`, użytkownik klika, opisuje sprawę i dostaje prywatny kanał. Jedna osoba ma jeden otwarty ticket. Obsługa może go przejąć, a autor lub obsługa zamknąć. Przy `logChannel` zapis rozmowy trafia na kanał logów przed usunięciem ticketu. Bot potrzebuje uprawnienia **Zarządzanie kanałami**.
 
-- Uprawnienia bota: zarządzanie kanałami, widzenie, pisanie, historia, linki, pliki.
-- `logChannel` dostaje zapis rozmowy i wymaga **Message Content Intent** (włączany automatycznie). Kanał logów powinien być prywatny.
-- Klucze `texts`: `title`, `description`, `open`, `question`, `claim`, `close`, `confirm`.
-- Dane leżą w `data/tickets.json`.
-
-## Baza danych
+## Baza danych i grafiki
 
 ```js
 const db = new Store('data/store.json');
-db.set('punkty:123', 5);
 db.update('punkty:123', n => n + 1, 0);
 db.get('punkty:123', 0);
-db.has('punkty:123');
-db.keys('punkty:');
-db.delete('punkty:123');
 ```
 
-Prosty zapis JSON dla jednego procesu. Uszkodzony plik zatrzymuje bota, zamiast zostać nadpisany.
-
-## Grafiki
-
-Funkcje zwracają PNG jako Buffer, który możesz dać do `.image()`.
+Też `set`, `has`, `keys(prefiks)`, `delete`. Jeden proces na plik.
 
 ```js
 banner({ title: 'Sklep', subtitle: 'Witaj', image: './assets/logo.png', accent: '#8b5cf6' });
 progressCard({ title: 'Cel serwera', value: 640, max: 1000 });
-footer({ label: 'Mój serwer' });
-renderSVG('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="50"></svg>');
+renderSVG('<svg ...>...</svg>');
 ```
+
+Zwracają PNG do `.image()`.
 
 ## Zaawansowane
 
 ```js
-const bot = new Bot({ token: env('DISCORD_TOKEN'), guildId, prefix: '!', footer: false, intents: Intents.GuildMembers });
-await bot.load('./commands');   // każdy plik eksportuje domyślnie komendę lub funkcję bot => {}
-bot.on('GUILD_MEMBER_ADD', data => console.log(data.user.username));
+import { Bot, env, Intents } from '@enlvis/better.bots';
+
+const bot = new Bot({ token: env('DISCORD_TOKEN'), guildId: process.env.GUILD_ID, shards: 'auto', intents: Intents.GuildModeration });
+await bot.load('./src');
 await bot.start();
-await bot.send('ID_KANALU', panel().title('Ogłoszenie'));
 ```
 
-Server Members Intent dla `Intents.GuildMembers` bot również włącza sam. Deklaracje `command`, `component`, `global` i `tickets` są wczytywane przy `start()`.
+- **Sharding:** `shards: 'auto'` (domyślnie) pyta Discorda o liczbę shardów i uruchamia je w dozwolonym tempie. Przy małym bocie to jeden shard.
+- **Cache:** `bot.guilds`, `bot.channels` (z wątkami) i `bot.users` (ostatnie 10 000 osób).
+- **Zapytania do API:** `bot.rest.get/post/put/patch/delete(ścieżka, treść)` z obsługą limitów.
+- Deklaracje `activity`, `command`, `userCommand`, `messageCommand`, `component`, `on`, `global`, `tickets` i `folder` są wczytywane przy `start()`.
 
 ## Problemy i ograniczenia
 
 | Objaw | Rozwiązanie |
 | --- | --- |
 | `Set DISCORD_TOKEN in your .env file.` | Sprawdź `.env` i uruchom bota z jego folderu |
-| Kod zamknięcia 4014 | Włącz wymagany intent w Developer Portal |
-| Brak komend | Sprawdź zakres `applications.commands` i `GUILD_ID` |
-| `Missing Permissions` | Sprawdź rolę bota i uprawnienia kanału |
+| Kod zamknięcia 4014 | Włącz wymagany intent w Developer Portal (duże boty potrzebują zgody Discorda) |
+| Brak komend | Sprawdź zakres `applications.commands` i `GUILD_ID`; globalne mogą pojawić się z opóźnieniem |
+| `Emoji :x: is not added` | Dodaj emoji w zakładce Emojis aplikacji i uruchom bota ponownie |
+| „Ta aktywność nie jest jeszcze włączona” | Włącz Activities i ustaw URL Mapping w Developer Portal |
+| „Ten przycisk już nie działa” | Panel był tworzony dla jednej osoby przed restartem; użyj komendy ponownie |
 
-Biblioteka jest w wersji beta i przeszła tylko testy offline; przed użyciem sprawdź bota na serwerze testowym. Brakuje shardingu, cache, subkomend, autocomplete i obsługi głosu. Przyciski z `.button()` w panelach tworzonych dynamicznie mogą przestać działać po restarcie.
+Biblioteka jest w wersji beta i przeszła testy offline. Przed użyciem sprawdź bota na serwerze testowym. **Brakuje obsługi kanałów głosowych** (muzyka, nagrywanie), bo wymaga osobnego połączenia głosowego z szyfrowaniem i kodekiem Opus. Ankiety nie mogą być panelami Components V2, bo Discord na to nie pozwala.
