@@ -86,13 +86,13 @@ export function channelTypes(names) {
 
 /** An answer is a text, a panel, a form, a link or a function returning one of them. */
 function checkAnswer(answer, what) {
-    need(['string', 'function'].includes(typeof answer) || answer instanceof Panel || answer instanceof Form || answer instanceof Activity,
+    need(['string', 'function'].includes(typeof answer) || answer instanceof Panel || answer instanceof Form || answer instanceof Activity || answer instanceof Poll,
         `${what} needs an answer: a text, a panel, a form, an activity or a function.`);
 }
 
 /** Stable text used to build ids from content, so fixed panels keep working after a restart. */
 const describe = answer => {
-    if (answer instanceof Panel || answer instanceof Form) return answer.signature();
+    if (answer instanceof Panel || answer instanceof Form || answer instanceof Poll) return answer.signature();
     if (answer instanceof Activity) return `activity:${answer.folder ?? ''}`;
     return String(answer);
 };
@@ -373,6 +373,39 @@ export class Panel {
 }
 
 export const panel = options => new Panel(options);
+
+/** A poll as an answer: command('ankieta', poll('Pizza czy burger?', ['🍕 Pizza', '🍔 Burger'], { hours: 24 })). */
+export class Poll {
+    constructor(question, answers, { hours = 24, multi = false } = {}) {
+        need(typeof question === 'string' && question && question.length <= 300, 'A poll question needs 1-300 characters.');
+        need(Array.isArray(answers) && answers.length >= 1 && answers.length <= 10, 'A poll takes 1-10 answers.');
+        need(Number.isInteger(hours) && hours >= 1 && hours <= 768, 'A poll lasts 1-768 hours.');
+        Object.assign(this, { question, answers, hours, multi });
+    }
+
+    signature() { return JSON.stringify(['poll', this.question, this.answers]); }
+
+    /** Discord's message body. emojis resolves :name: application emojis. */
+    body(emojis = new Map()) {
+        return {
+            poll: {
+                question: { text: this.question },
+                answers: this.answers.map(answer => {
+                    const { emoji, rest } = splitEmoji(answer);
+                    need(rest && rest.length <= 55, 'A poll answer needs 1-55 characters.');
+                    const found = emoji?.pending ? emojis.get(emoji.name) : emoji;
+                    need(!emoji?.pending || found, `Emoji :${emoji?.name}: is not added to this application.`);
+                    return { poll_media: { text: rest, ...(found && { emoji: { id: found.id, name: found.id ? undefined : found.name } }) } };
+                }),
+                duration: this.hours,
+                allow_multiselect: this.multi,
+            },
+            allowed_mentions: { parse: [] },
+        };
+    }
+}
+
+export const poll = (question, answers, options) => new Poll(question, answers, options);
 
 const FIELD_TYPES = ['text', 'long', 'user', 'role', 'channel', 'mentionable', 'file', 'radio', 'checkboxes', 'checkbox', 'color', 'info'];
 

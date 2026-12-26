@@ -15,10 +15,11 @@ Biblioteka do botów Discord w JavaScript z pełnym Components V2. Napisana bezp
 9. [Zdarzenia](#zdarzenia)
 10. [Aktywności (strony w Discordzie)](#aktywności-strony-w-discordzie)
 11. [Ustawienia globalne, status i footer](#ustawienia-globalne-status-i-footer)
-12. [Tickety](#tickety)
-13. [Baza danych i grafiki](#baza-danych-i-grafiki)
-14. [Zaawansowane](#zaawansowane)
-15. [Problemy i ograniczenia](#problemy-i-ograniczenia)
+12. [Gotowe systemy](#gotowe-systemy)
+13. [Tickety](#tickety)
+14. [Baza danych i grafiki](#baza-danych-i-grafiki)
+15. [Zaawansowane](#zaawansowane)
+16. [Problemy i ograniczenia](#problemy-i-ograniczenia)
 
 ## Start
 
@@ -275,6 +276,7 @@ Formularz może być też odpowiedzią przycisku: `.button('Napisz opinię', for
 | `{target}` | Cel komendy pod prawym przyciskiem |
 | `{Nazwa pola}` | Wartość z formularza |
 | `{nazwa opcji}` | Wartość opcji komendy, np. `{gra}` |
+| `{server}`, `{count}` | W `welcome`/`goodbye`: nazwa serwera i liczba osób |
 
 **Emoji bota.** Dodaj emoji w Developer Portal (Twoja aplikacja, zakładka **Emojis**). Przy starcie bot pobiera je sam i piszesz `:nazwa:` w tekstach, przyciskach, menu, reakcjach i ankietach. Nazwy pojawiają się w logach przy starcie.
 
@@ -379,6 +381,25 @@ Status: `status(tekst, typ, stan)`. Typy: `custom` (domyślny), `playing`, `list
 
 **Footer** to przezroczysty obraz 1000x150 `{logo} × {nazwa}` w `assets/footer.png`, z avatarem i nazwą bota. Własnego pliku bot nie nadpisuje. Tekstowy `.footer('podpis')` zastępuje obraz, a `.footer(false)` na panelu go wyłącza.
 
+## Gotowe systemy
+
+Każdy to jedna linijka, bez funkcji. Pełny bot zbudowany tylko z takich klocków jest w `examples/full/index.js`.
+
+```js
+welcome('ID_KANALU', 'Witaj {mention} na {server}! Jest nas {count}.');   // ktoś dołącza
+goodbye('ID_KANALU', '{name} opuścił serwer.');                           // ktoś wychodzi
+when('cześć', 'Hej {name}!');                                             // odpowiedź na słowo w wiadomości
+when('!ip', 'IP serwera: mc.example.com', { exact: true });               // tylko dokładna wiadomość
+points('punkty', { goal: 1000 });                                         // /punkty dodaj, zabierz, sprawdz, ranking
+command('ankieta', 'Pizza czy burger?', poll('Pizza czy burger?', ['🍕 Pizza', '🍔 Burger'], { hours: 24 }));
+global().status('Na {servers} serwerach');                                // status sam się aktualizuje
+```
+
+- `welcome` i `goodbye` przyjmują też panel zamiast tekstu. Powitanie pinguje nową osobę.
+- `when` działa dzięki Message Content Intent, który bot włącza sam.
+- `points` zapisuje dane w `data/punkty.json`. Dodawać i zabierać mogą tylko administratorzy, a `goal` pokazuje pasek postępu. Nazwa jest dowolna, np. `points('monety')`.
+- W statusie działają `{servers}` i `{members}`.
+
 ## Tickety
 
 ```js
@@ -424,7 +445,7 @@ await bot.start();
 - **Sharding:** `shards: 'auto'` (domyślnie) pyta Discorda o liczbę shardów i uruchamia je w dozwolonym tempie. Przy małym bocie to jeden shard.
 - **Cache:** `bot.guilds`, `bot.channels` (z wątkami) i `bot.users` (ostatnie 10 000 osób).
 - **Zapytania do API:** `bot.rest.get/post/put/patch/delete(ścieżka, treść)` z obsługą limitów.
-- Deklaracje `activity`, `command`, `userCommand`, `messageCommand`, `component`, `on`, `global`, `tickets` i `folder` są wczytywane przy `start()`.
+- Deklaracje `activity`, `welcome`, `goodbye`, `when`, `points`, `command`, `userCommand`, `messageCommand`, `component`, `on`, `global`, `tickets` i `folder` są wczytywane przy `start()`.
 
 ## Problemy i ograniczenia
 

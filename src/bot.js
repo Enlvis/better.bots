@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Activity } from './activity/index.js';
 import { commandsJson, normalizeCommand } from './commands.js';
-import { Form, Panel, panel, splitEmoji } from './components.js';
+import { Form, Panel, Poll, panel, splitEmoji } from './components.js';
 import { Intents } from './constants.js';
 import { footerAsset } from './footer-asset.js';
 import { InteractionContext, MessageContext, UsageError, parseArgs, toMessage } from './context.js';
@@ -114,12 +114,23 @@ export class Bot {
     status(text, type = 'custom', state = 'online') {
         if (!(type in ACTIVITY)) throw new TypeError(`Unknown status type: ${type}. Use ${Object.keys(ACTIVITY).join(', ')}.`);
         if (!STATES.includes(state)) throw new TypeError(`Unknown state: ${state}. Use ${STATES.join(', ')}.`);
+        this.statusTemplate = [text, type, state];
+        this.#applyStatus();
+        return this;
+    }
+
+    /** {servers} and {members} in the status are kept up to date. */
+    #applyStatus() {
+        const [template, type, state] = this.statusTemplate ?? [];
+        const members = [...this.guilds.values()].reduce((sum, guild) => sum + (guild.member_count ?? 0), 0);
+        const text = template?.replace(/\{servers\}/g, String(this.guilds.size)).replace(/\{members\}/g, String(members));
         const activities = text
             ? [type === 'custom' ? { type: 4, name: 'Custom Status', state: text } : { type: ACTIVITY[type], name: text }]
             : [];
-        this.presence = { since: null, activities, status: state, afk: false };
+        const next = { since: null, activities, status: state ?? 'online', afk: false };
+        if (JSON.stringify(next) === JSON.stringify(this.presence)) return;
+        this.presence = next;
         for (const gateway of this.gateways) gateway.setPresence(this.presence);
-        return this;
     }
 
     get messageDefaults() {
@@ -165,6 +176,7 @@ export class Bot {
         while (typeof result === 'function') result = await result(ctx);
         if (result instanceof Form) return this.#openForm(ctx, result);
         if (result instanceof Activity) return this.#launch(ctx);
+        if (result instanceof Poll) return ctx.reply(result.body(this.emojis), options);
         if (typeof result === 'string' || result instanceof Panel) await ctx.reply(this.adopt(result, true), options);
     }
 
@@ -249,7 +261,7 @@ export class Bot {
     command(definition, second, third, extra = {}) {
         if (typeof definition === 'string') {
             const [description, answer] = third === undefined ? [undefined, second] : [second, third];
-            const fixed = typeof answer === 'string' || answer instanceof Panel || answer instanceof Form || answer instanceof Activity;
+            const fixed = typeof answer === 'string' || answer instanceof Panel || answer instanceof Form || answer instanceof Activity || answer instanceof Poll;
             if (!fixed && typeof answer !== 'function') throw new TypeError(`${definition}: needs an answer (text, panel, form or function).`);
             const options = { ephemeral: Boolean(extra.private ?? extra.ephemeral) };
             definition = {
@@ -348,6 +360,7 @@ export class Bot {
     // ----- Messages -----
 
     #body(message, options = {}) {
+        if (message instanceof Poll) return { body: message.body(this.emojis), files: [] };
         return toMessage(this.adopt(message, options.dynamic ?? false), { ...this.messageDefaults, ...options });
     }
 
@@ -391,25 +404,8 @@ export class Bot {
     }
 
     /** A poll: poll(channel, 'Pytanie?', ['👍 Tak', '👎 Nie'], { hours: 24, multi: false }). */
-    poll(channelId, question, answers, { hours = 24, multi = false } = {}) {
-        if (typeof question !== 'string' || !question || question.length > 300) throw new TypeError('A poll question needs 1-300 characters.');
-        if (!Array.isArray(answers) || answers.length < 1 || answers.length > 10) throw new TypeError('A poll takes 1-10 answers.');
-        if (!Number.isInteger(hours) || hours < 1 || hours > 768) throw new TypeError('A poll lasts 1-768 hours.');
-        return this.rest.post(`/channels/${channelId}/messages`, {
-            poll: {
-                question: { text: question },
-                answers: answers.map(answer => {
-                    const { emoji, rest } = splitEmoji(answer);
-                    if (!rest || rest.length > 55) throw new TypeError('A poll answer needs 1-55 characters.');
-                    const found = emoji?.pending ? this.emojis.get(emoji.name) : emoji;
-                    if (emoji?.pending && !found) throw new Error(`Emoji :${emoji.name}: is not added to this application.`);
-                    return { poll_media: { text: rest, ...(found && { emoji: { id: found.id, name: found.id ? undefined : found.name } }) } };
-                }),
-                duration: hours,
-                allow_multiselect: multi,
-            },
-            allowed_mentions: { parse: [] },
-        });
+    poll(channelId, question, answers, options) {
+        return this.rest.post(`/channels/${channelId}/messages`, new Poll(question, answers, options).body(this.emojis));
     }
 
     typing(channelId) { return this.rest.post(`/channels/${channelId}/typing`); }
@@ -499,6 +495,7 @@ export class Bot {
     }
 
     stop() {
+        clearTimeout(this.statusTimer);
         for (const timer of this.#timers) clearTimeout(timer);
         this.#timers = [];
         for (const activity of this.#activities) activity.close();
@@ -571,6 +568,12 @@ export class Bot {
                 break;
             }
             case 'GUILD_MEMBER_ADD':
+            case 'GUILD_MEMBER_REMOVE': {
+                const guild = this.guilds.get(data.guild_id);
+                if (guild?.member_count !== undefined) guild.member_count += event === 'GUILD_MEMBER_ADD' ? 1 : -1;
+                this.#rememberUser(data.user);
+                break;
+            }
             case 'GUILD_MEMBER_UPDATE':
                 this.#rememberUser(data.user);
                 break;
@@ -587,6 +590,11 @@ export class Bot {
     async dispatch(event, data, shard = 0) {
         try {
             this.#cache(event, data);
+            if (/\{(servers|members)\}/.test(this.statusTemplate?.[0] ?? '') && /^GUILD_(CREATE|DELETE|MEMBER_ADD|MEMBER_REMOVE)$/.test(event)) {
+                clearTimeout(this.statusTimer);
+                this.statusTimer = setTimeout(() => this.#applyStatus(), 2000);
+                this.statusTimer.unref?.();
+            }
             if (event === 'READY') {
                 this.user = data.user;
                 this.applicationId = data.application.id;

@@ -12,6 +12,7 @@
 - Activities: `activity('./folder', { tunnel: true })` serves a page (bundled Embedded App SDK), can open a quick tunnel,
   checks the Developer Portal setup and prints the missing steps; sign-in is optional (with DISCORD_CLIENT_SECRET).
   Bulk command updates keep the Activity Entry Point command.
+- Ready systems without functions: `welcome`, `goodbye`, `when`, `points`, `poll()` as an answer, `{servers}`/`{members}` in the status.
 - Replies: `deferUpdate`, `deleteReply`, follow-up edits, autocomplete, `launchActivity`.
 - Messages: `bot.edit`, `delete`, `dm`, `react`, `poll`, `typing`, `webhook()`.
 - Bot: `status()`, automatic sharding, cache, friendly events with automatic intents, Presence Intent.

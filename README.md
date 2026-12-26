@@ -34,7 +34,8 @@ start();
 - **Messages:** send, edit, delete, DM, reactions, polls, webhooks, silent component acknowledgement.
 - **Bot:** status, automatic sharding, cache, friendly events (`on('join', ...)`), automatic intents, application emojis as `:name:`.
 - **Activities:** `activity('./page', { tunnel: true })` serves your web page inside Discord, can make it public and tells you what to set in the Developer Portal.
-- **Extras:** ticket system, JSON store, SVG graphics, auto-generated footer image.
+- **Ready systems (one line each):** `welcome`, `goodbye`, `when` (auto-replies), `points` (with ranking), `poll`, `tickets`.
+- **Extras:** JSON store, SVG graphics, auto-generated footer image.
 
 Not supported yet: voice.
 
