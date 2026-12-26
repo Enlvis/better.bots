@@ -228,3 +228,12 @@ test('application emojis are loaded and used as :name:', async () => {
     assert.deepEqual([row.components[0].label, row.components[0].emoji.id], ['Go', '123456789012345678']);
     await assert.rejects(async () => bot.send('1', panel().menu({ ':nope: X': 'y' })), /not added/);
 });
+
+test('a rules panel: header, list, button, image and one text footer', () => {
+    const message = panel({ lines: true }).header('A', 'B').list(':a:', 'one', 'two')
+        .button('Read', 'text').image(Buffer.from('x')).footer('end').build({ footerImage: 'unused' });
+    const children = message.components[0].components;
+    assert.deepEqual(children.map(c => c.type), [10, 14, 10, 14, 1, 14, 12, 14, 10]);
+    assert.equal(children[2].content, '> :a: one\n> :a: two');
+    assert.equal(message.files.length, 1);
+});

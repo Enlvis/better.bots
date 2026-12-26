@@ -72,11 +72,16 @@ export class Panel {
     actions = new Map(); // handlers of .button() and .menu()
     adopted = false;
 
-    constructor({ accent = 0x8b5cf6 } = {}) {
+    constructor({ accent = 0x8b5cf6, lines = false } = {}) {
         this.accent = accent;
+        this.lines = lines; // true: a separator line between all blocks
     }
 
     #add(component) {
+        const previous = this.#children.at(-1)?.type;
+        if (this.lines && previous && previous !== 14 && component.type !== 14) {
+            this.#children.push({ type: 14, divider: true, spacing: 1 });
+        }
         this.#children.push(component);
         return this;
     }
@@ -86,6 +91,16 @@ export class Panel {
     text(content) {
         need(typeof content === 'string' && content, 'Text must be a non-empty string.');
         return this.#add({ type: 10, content });
+    }
+
+    /** Big boxed headings, one per argument. Only standard emoji are shown inside a box. */
+    header(...rows) {
+        return this.text(rows.map(row => `## \`${row}\``).join('\n'));
+    }
+
+    /** A quoted list with the same emoji in front of every item. */
+    list(emoji, ...items) {
+        return this.text(items.map(item => `> ${emoji} ${item}`).join('\n'));
     }
 
     /** source is a Buffer or a local file path. */
@@ -107,13 +122,15 @@ export class Panel {
 
     divider() { return this.#add({ type: 14, divider: true, spacing: 1 }); }
 
-    /** true/false turns the automatic footer image on or off; a string adds a small caption. */
+    /** true/false turns the automatic footer image on or off; a string replaces it with a small caption. */
     footer(value = true) {
         if (typeof value === 'boolean') {
             this.#autoFooter = value;
             return this;
         }
-        return this.divider().text(`-# ${value}`);
+        this.#autoFooter = false; // a text footer replaces the image one
+        if (this.#children.at(-1)?.type !== 14) this.divider();
+        return this.text(`-# ${value}`);
     }
 
     /** A button with its answer: .button('Hi', 'Hello!') or .button('Hi', ctx => ...). */

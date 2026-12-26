@@ -2,7 +2,8 @@
 
 ## 0.2.0-beta.2
 
-- Added `panel().menu()`.
+- Added `panel().menu()`, `.header()`, `.list()` and `panel({ lines: true })`.
+- A text `.footer()` now replaces the image footer.
 - Application emojis are loaded on start and usable as `:name:`.
 - Breaking: string select options require an emoji and are shown as `× label`.
 - Fixed: function buttons in per-user panels could use another user's data.

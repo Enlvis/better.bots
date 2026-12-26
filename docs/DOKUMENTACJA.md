@@ -120,6 +120,8 @@ Nazwa: małe litery, cyfry, `-` i `_`, do 32 znaków. Typy opcji: `string`, `int
 | Metoda | Działanie |
 | --- | --- |
 | `.title(tekst)` | Nagłówek |
+| `.header(wiersz, ...)` | Duże nagłówki w ramkach |
+| `.list(emoji, punkt, ...)` | Lista w cytacie z emoji przed każdym punktem |
 | `.text(markdown)` | Tekst |
 | `.image(ścieżkaLubBuffer, { name, alt })` | Obrazek lokalny |
 | `.section(tekst, button(...))` | Tekst z przyciskiem obok |
@@ -131,6 +133,17 @@ Nazwa: małe litery, cyfry, `-` i `_`, do 32 znaków. Typy opcji: `string`, `int
 | `.footer(true / false / 'podpis')` | Footer graficzny lub podpis |
 
 Limity: 4000 znaków i 40 komponentów.
+
+`panel({ lines: true })` sam wstawia linie między blokami. Przykład regulaminu:
+
+```js
+command('regulamin', panel({ accent: 0xff8c00, lines: true })
+    .header('          📜 ╵ LION CODE ×', 'REGULAMIN')
+    .list(':strzalka:', 'Bycie na **naszym serwerze** oznacza akceptację regulaminu.', 'Masz problem? Zgłoś go.')
+    .button(':zwoj: ╵ Kliknij aby przeczytać regulamin', '1. Szanuj innych.', { style: 'secondary' })
+    .image('./assets/regulamin.png')
+    .footer(':lion: © 2026 Lion Code × Regulamin'));
+```
 
 ## Przyciski, menu i formularze
 
