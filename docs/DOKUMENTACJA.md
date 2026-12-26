@@ -171,6 +171,18 @@ component('opinia:wyslij', ctx => ctx.reply(`Dzięki: ${ctx.fields.tekst}`, { ep
 
 Przyciski i menu z funkcją w panelach tworzonych osobno dla użytkownika dostają własne id i działają do restartu bota (maksymalnie 5000 ostatnich). Panele stałe działają także po restarcie.
 
+## Emoji bota
+
+Dodaj emoji w Developer Portal (Twoja aplikacja, zakładka **Emojis**). Przy starcie bot pobiera je sam i możesz pisać `:nazwa:` w tekstach, przyciskach i menu:
+
+```js
+command('sklep', panel()
+    .title(':sklep: Sklep')
+    .menu({ ':cennik: Cennik': 'Logo: 50 zł' }));
+```
+
+Po dodaniu nowego emoji uruchom bota ponownie. Nazwy pojawiają się w logach przy starcie.
+
 ## Pola automatyczne
 
 | Pole | Zamienia się w |

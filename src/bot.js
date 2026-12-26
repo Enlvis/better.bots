@@ -17,6 +17,7 @@ export class Bot {
     #cooldowns = new Map();
     #footerDefault = true;
     #temporary = new Set();
+    emojis = new Map();
 
     constructor({ token, prefix, intents = 0, guildId, logger = createLogger(), rest, WebSocket, footer = {} } = {}) {
         if (!token) throw new TypeError('A bot token is required.');
@@ -70,7 +71,7 @@ export class Bot {
     }
 
     get messageDefaults() {
-        return { footerImage: this.footerImage, footerDefault: this.#footerDefault };
+        return { footerImage: this.footerImage, footerDefault: this.#footerDefault, emojis: this.emojis };
     }
 
     /**
@@ -203,7 +204,20 @@ export class Bot {
         };
         for (const [event, handler] of Object.entries(this.process)) process.on(event, handler);
         await this.enableIntents();
+        await this.loadEmojis();
         this.gateway.connect();
+    }
+
+    /** Downloads the emojis added to the application, so they can be used as :name:. */
+    async loadEmojis() {
+        try {
+            const { id } = await this.rest.get('/applications/@me');
+            const { items = [] } = await this.rest.get(`/applications/${id}/emojis`);
+            this.emojis = new Map(items.map(emoji => [emoji.name, emoji]));
+            this.logger.info(`Loaded ${items.length} emojis: ${items.map(emoji => `:${emoji.name}:`).join(' ')}`);
+        } catch (error) {
+            this.logger.warn(`Could not load application emojis: ${error.message}`);
+        }
     }
 
     /** Turns on the privileged intents this bot needs (works for bots Discord has not required to be reviewed). */

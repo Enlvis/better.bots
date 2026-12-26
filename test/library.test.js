@@ -210,3 +210,21 @@ test('select options require an emoji and get the × prefix', () => {
     assert.deepEqual([option.label, option.emoji.name], ['× Cennik', '\u{1F4B0}']);
     assert.throws(() => panel().menu({ Cennik: 'x' }), /needs an emoji/);
 });
+
+test('application emojis are loaded and used as :name:', async () => {
+    const sent = [];
+    const rest = {
+        get: async path => (path === '/applications/@me' ? { id: '5' } : { items: [{ id: '123456789012345678', name: 'shop' }] }),
+        post: async (path, body) => sent.push(body),
+    };
+    const bot = new Bot({ token: 't', rest, logger: quiet, footer: false });
+    await bot.loadEmojis();
+    const view = panel().title(':shop: A <:shop:999999999999999999>').menu({ ':shop: Buy': 'ok' })
+        .buttons(button(':shop: Go', { id: 'go' }));
+    await bot.send('1', view);
+    const [title, menu, row] = sent[0].components[0].components;
+    assert.equal(title.content, '## <:shop:123456789012345678> A <:shop:999999999999999999>');
+    assert.equal(menu.components[0].options[0].emoji.id, '123456789012345678');
+    assert.deepEqual([row.components[0].label, row.components[0].emoji.id], ['Go', '123456789012345678']);
+    await assert.rejects(async () => bot.send('1', panel().menu({ ':nope: X': 'y' })), /not added/);
+});

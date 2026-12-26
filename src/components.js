@@ -19,7 +19,8 @@ export function button(label, { id, url, style = 'primary', disabled = false } =
     }
     need(isId(id), 'A button needs an id of 1-100 characters.');
     need(STYLES[style], `Unknown button style: ${style}`);
-    return { type: 2, style: STYLES[style], label, custom_id: id, disabled };
+    const { emoji, rest } = splitEmoji(label);
+    return { type: 2, style: STYLES[style], label: rest || undefined, ...(emoji && { emoji }), custom_id: id, disabled };
 }
 
 /** Splits "<:name:id> Label" or "(unicode emoji) Label" into the emoji and the label. */
@@ -29,6 +30,9 @@ function splitEmoji(text) {
     if (custom) {
         return { emoji: { id: custom[3], name: custom[2], animated: custom[1] === 'a' }, rest: value.slice(custom[0].length).trim() };
     }
+    // ":name:" is an emoji added to the application; its id is filled in when the message is sent.
+    const short = value.match(/^:(\w{2,32}):/);
+    if (short) return { emoji: { name: short[1], pending: true }, rest: value.slice(short[0].length).trim() };
     const [first] = new Intl.Segmenter().segment(value);
     if (first && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(first.segment)) {
         return { emoji: { name: first.segment }, rest: value.slice(first.segment.length).trim() };

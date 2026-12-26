@@ -1,26 +1,41 @@
 import { Flags, OptionTypes } from './constants.js';
 import { Panel } from './components.js';
 
-/** Replaces {name}, {userid} and {discordid} in every text of a message, without changing the original. */
-function fill(component, user) {
+/** Fills placeholders and application emojis without changing the original message. */
+function fill(component, user, emojis) {
     const copy = { ...component };
     if (copy.type === 10) {
-        const values = { name: String(user.username ?? '').replace(/[\\*_~`|]/g, '\\$&'), userid: user.id, discordid: user.id };
-        copy.content = copy.content.replace(/\{(name|userid|discordid)\}/g, (match, key) => values[key] ?? match);
+        if (user) {
+            const values = { name: String(user.username ?? '').replace(/[\\*_~`|]/g, '\\$&'), userid: user.id, discordid: user.id };
+            copy.content = copy.content.replace(/\{(name|userid|discordid)\}/g, (match, key) => values[key] ?? match);
+        }
+        // Full <:name:id> mentions are matched first, so they stay untouched.
+        copy.content = copy.content.replace(/<a?:\w+:\d+>|:(\w{2,32}):/g, (match, name) => {
+            const emoji = name && emojis?.get(name);
+            return emoji ? `<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>` : match;
+        });
     }
-    if (copy.components) copy.components = copy.components.map(child => fill(child, user));
+    if (copy.emoji?.pending) {
+        const emoji = emojis?.get(copy.emoji.name);
+        if (!emoji) throw new Error(`Emoji :${copy.emoji.name}: is not added to this application.`);
+        copy.emoji = { id: emoji.id, name: emoji.name, animated: emoji.animated };
+    }
+    for (const key of ['components', 'options']) {
+        if (copy[key]) copy[key] = copy[key].map(child => fill(child, user, emojis));
+    }
+    if (copy.accessory) copy.accessory = fill(copy.accessory, user, emojis);
     return copy;
 }
 
 /** Accepts a string, a Panel or a raw message object and returns { body, files }. */
-export function toMessage(input, { ephemeral = false, footerImage, footerDefault, user } = {}) {
+export function toMessage(input, { ephemeral = false, footerImage, footerDefault, user, emojis } = {}) {
     let message;
     if (input instanceof Panel) message = input.build({ footerImage, footerDefault });
     else if (typeof input === 'string') message = { components: [{ type: 10, content: input }], flags: Flags.ComponentsV2 };
     else message = input;
 
     const { files = [], ...body } = message;
-    if (user && body.components) body.components = body.components.map(component => fill(component, user));
+    if (body.components) body.components = body.components.map(component => fill(component, user, emojis));
     body.allowed_mentions ??= { parse: [] };
     if (ephemeral) body.flags = (body.flags ?? 0) | Flags.Ephemeral;
     if (files.length) body.attachments = files.map((file, id) => ({ id, filename: file.name }));
